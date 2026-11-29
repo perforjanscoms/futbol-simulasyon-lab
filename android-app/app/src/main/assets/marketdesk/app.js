@@ -119,11 +119,56 @@
   symbols.push(...yahooMarketSymbols);
   symbols.push({id:"YAHOO:BZF27.NYM",ticker:"BRENT-JAN27",name:"Brent Petrol · Ocak 2027 Vadeli (~94 USD referansı)",exchange:"NYMEX",type:"commodity",provider:"yahoo",pair:"BZF27.NYM",currency:"USD",decimals:2});
   const yahooIndexSymbols=[
-    {id:"YAHOO:^IXIC",ticker:"NASDAQ",name:"NASDAQ Composite",exchange:"NASDAQ",type:"index",provider:"yahoo",pair:"^IXIC",currency:"USD",decimals:2},
-    {id:"YAHOO:^GSPC",ticker:"SP500",name:"S&P 500",exchange:"S&P",type:"index",provider:"yahoo",pair:"^GSPC",currency:"USD",decimals:2},
-    {id:"YAHOO:DX-Y.NYB",ticker:"DXY",name:"US Dollar Index (DXY)",exchange:"ICE",type:"index",provider:"yahoo",pair:"DX-Y.NYB",currency:"USD",decimals:2}
+    {id:"YAHOO:^IXIC",ticker:"NASDAQ",name:"NASDAQ Composite",exchange:"NASDAQ",type:"index",provider:"yahoo",pair:"^IXIC",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^NDX",ticker:"NDX",name:"NASDAQ 100",exchange:"NASDAQ 100",type:"index",provider:"yahoo",pair:"^NDX",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^GSPC",ticker:"SP500",name:"S&P 500",exchange:"S&P",type:"index",provider:"yahoo",pair:"^GSPC",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^DJI",ticker:"DOW",name:"Dow Jones Industrial Average",exchange:"DOW JONES",type:"index",provider:"yahoo",pair:"^DJI",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:DX-Y.NYB",ticker:"DXY",name:"US Dollar Index (DXY)",exchange:"ICE",type:"index",provider:"yahoo",pair:"DX-Y.NYB",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^N225",ticker:"NIKKEI",name:"Nikkei 225",exchange:"NIKKEI",type:"index",provider:"yahoo",pair:"^N225",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:^TOPX",ticker:"TOPIX",name:"TOPIX",exchange:"TOKYO",type:"index",provider:"yahoo",pair:"^TOPX",currency:"JPY",decimals:2,marketGroup:"japan"},
+    {id:"YAHOO:^GDAXI",ticker:"DAX",name:"DAX 40",exchange:"XETRA",type:"index",provider:"yahoo",pair:"^GDAXI",currency:"EUR",decimals:2,marketGroup:"germany"}
   ];
   symbols.push(...yahooIndexSymbols);
+
+  const globalStockSymbols=[
+    {id:"YAHOO:AAPL",ticker:"AAPL",name:"Apple",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AAPL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AAPL"},
+    {id:"YAHOO:MSFT",ticker:"MSFT",name:"Microsoft",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"MSFT",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"MSFT"},
+    {id:"YAHOO:NVDA",ticker:"NVDA",name:"NVIDIA",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"NVDA",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"NVDA"},
+    {id:"YAHOO:AMZN",ticker:"AMZN",name:"Amazon",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AMZN",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AMZN"},
+    {id:"YAHOO:GOOGL",ticker:"GOOGL",name:"Alphabet Class A",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"GOOGL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"GOOGL"},
+    {id:"YAHOO:META",ticker:"META",name:"Meta Platforms",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"META",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"META"},
+    {id:"YAHOO:TSLA",ticker:"TSLA",name:"Tesla",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"TSLA",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"TSLA"},
+    {id:"YAHOO:AVGO",ticker:"AVGO",name:"Broadcom",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AVGO",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AVGO"},
+    {id:"YAHOO:AMD",ticker:"AMD",name:"Advanced Micro Devices",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AMD",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AMD"},
+    {id:"YAHOO:NFLX",ticker:"NFLX",name:"Netflix",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"NFLX",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"NFLX"},
+    {id:"YAHOO:PLTR",ticker:"PLTR",name:"Palantir",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"PLTR",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"PLTR"},
+    {id:"YAHOO:INTC",ticker:"INTC",name:"Intel",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"INTC",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"INTC"},
+    {id:"YAHOO:ORCL",ticker:"ORCL",name:"Oracle",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"ORCL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"ORCL"},
+    {id:"YAHOO:IBM",ticker:"IBM",name:"IBM",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"IBM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"IBM"},
+    {id:"YAHOO:JPM",ticker:"JPM",name:"JPMorgan Chase",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"JPM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"JPM"},
+    {id:"YAHOO:KO",ticker:"KO",name:"Coca-Cola",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"KO",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"KO"},
+    {id:"YAHOO:XOM",ticker:"XOM",name:"Exxon Mobil",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"XOM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"XOM"},
+    {id:"YAHOO:DIS",ticker:"DIS",name:"Walt Disney",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"DIS",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"DIS"},
+    {id:"YAHOO:7203.T",ticker:"7203",name:"Toyota Motor",exchange:"TSE",type:"stock",provider:"yahoo",pair:"7203.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:6758.T",ticker:"6758",name:"Sony Group",exchange:"TSE",type:"stock",provider:"yahoo",pair:"6758.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:9984.T",ticker:"9984",name:"SoftBank Group",exchange:"TSE",type:"stock",provider:"yahoo",pair:"9984.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:8306.T",ticker:"8306",name:"Mitsubishi UFJ Financial",exchange:"TSE",type:"stock",provider:"yahoo",pair:"8306.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:6501.T",ticker:"6501",name:"Hitachi",exchange:"TSE",type:"stock",provider:"yahoo",pair:"6501.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:7974.T",ticker:"7974",name:"Nintendo",exchange:"TSE",type:"stock",provider:"yahoo",pair:"7974.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:8035.T",ticker:"8035",name:"Tokyo Electron",exchange:"TSE",type:"stock",provider:"yahoo",pair:"8035.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:9432.T",ticker:"9432",name:"NTT",exchange:"TSE",type:"stock",provider:"yahoo",pair:"9432.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:SAP.DE",ticker:"SAP",name:"SAP SE",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"SAP.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:SIE.DE",ticker:"SIE",name:"Siemens",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"SIE.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:ALV.DE",ticker:"ALV",name:"Allianz",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"ALV.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:DTE.DE",ticker:"DTE",name:"Deutsche Telekom",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DTE.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:BMW.DE",ticker:"BMW",name:"BMW",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"BMW.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:MBG.DE",ticker:"MBG",name:"Mercedes-Benz Group",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"MBG.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:BAS.DE",ticker:"BAS",name:"BASF",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"BAS.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:ADS.DE",ticker:"ADS",name:"Adidas",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"ADS.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:IFX.DE",ticker:"IFX",name:"Infineon",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"IFX.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:DBK.DE",ticker:"DBK",name:"Deutsche Bank",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DBK.DE",currency:"EUR",decimals:2,marketGroup:"germany"}
+  ];
+  symbols.push(...globalStockSymbols);
 
   const intervals = ["1m","5m","15m","30m","1h","4h","1d","1w","1M"];
   const intervalIstfin = {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1M":"1mo"};
@@ -404,6 +449,10 @@
     const aliases={"petkim":"BIST:PETKM","petkm":"BIST:PETKM","gram altın":"GOLD:GRAM_TRY","gram altin":"GOLD:GRAM_TRY","xautryg":"GOLD:GRAM_TRY","paxgtry":"GOLD:GRAM_TRY","paxg/try":"GOLD:GRAM_TRY","gau/try":"GOLD:GRAM_TRY","xu100":"BIST:XU100","bist100":"BIST:XU100","bist 100":"BIST:XU100","bitcoin":"BINANCE:BTCUSDT","btc":"BINANCE:BTCUSDT","btc/usdt":"BINANCE:BTCUSDT","ethereum":"BINANCE:ETHUSDT","eth":"BINANCE:ETHUSDT"};
     const yahooAliases={
       "nasdaq":"YAHOO:^IXIC","nasdaq composite":"YAHOO:^IXIC","^ixic":"YAHOO:^IXIC",
+      "nasdaq 100":"YAHOO:^NDX","ndx":"YAHOO:^NDX","^ndx":"YAHOO:^NDX",
+      "dow":"YAHOO:^DJI","dow jones":"YAHOO:^DJI","^dji":"YAHOO:^DJI",
+      "nikkei":"YAHOO:^N225","nikkei 225":"YAHOO:^N225","^n225":"YAHOO:^N225",
+      "topix":"YAHOO:^TOPX","dax":"YAHOO:^GDAXI","dax 40":"YAHOO:^GDAXI","^gdaxi":"YAHOO:^GDAXI",
       "sp500":"YAHOO:^GSPC","s&p 500":"YAHOO:^GSPC","s p 500":"YAHOO:^GSPC","^gspc":"YAHOO:^GSPC",
       "dxy":"YAHOO:DX-Y.NYB","dollar index":"YAHOO:DX-Y.NYB","us dollar index":"YAHOO:DX-Y.NYB",
       "brent":"YAHOO:BZ=F","brent petrol":"YAHOO:BZ=F","uk oil":"YAHOO:BZ=F","ukoil":"YAHOO:BZ=F",
@@ -689,7 +738,7 @@
       }
     }
     if(item.type==="gold")return (await fetchYahooGoldBars("15m")).quote;
-    if(item.type==="forex"||item.type==="commodity"||item.type==="index")return (await fetchYahooBars(item.pair,"15m")).quote;
+    if(item.type==="forex"||item.type==="commodity"||item.type==="index"||item.type==="stock")return (await fetchYahooBars(item.pair,"15m")).quote;
     if(item.provider==="okxSpot"||item.provider==="okxSwap"){
       const url=new URL(OKX+"/api/v5/market/ticker");url.searchParams.set("instId",item.pair);
       const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)return null;
@@ -720,9 +769,9 @@
       }
     }
     if(item.type==="gold")return await fetchYahooGoldBars(interval);
-    if(item.type==="index"){
+    if(item.type==="stock"||item.type==="index"){
       const r=await fetchYahooBars(item.pair,interval);
-      return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:item.ticker==="NASDAQ"?"NASDAQ Composite · Yahoo GIDS gecikmeli referans veri":"Endeks referans verisi · Yahoo Finance"};
+      return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:marketDelayDescription(item)};
     }
     if(item.type==="forex"||item.type==="commodity"){
       const r=await fetchYahooBars(item.pair,interval);
@@ -1309,10 +1358,22 @@
     else if(data.e==="serverShutdown"){try{binanceMarketSocket?.close();}catch{}}
   }
 
+  function marketDelayDescription(item){
+    if(item.marketGroup==="japan")return item.exchange==="NIKKEI"?"Nikkei · Yahoo Finance yaklaşık 30 dk gecikmeli":"Tokyo · Yahoo Finance yaklaşık 20 dk gecikmeli";
+    if(item.marketGroup==="germany")return "Xetra / DAX · Yahoo Finance yaklaşık 15 dk gecikmeli";
+    if(item.marketGroup==="usa")return "ABD piyasası · Yahoo Finance; gerçek zamanlılık borsa ve lisansa göre değişir";
+    return "Yahoo Finance · veri gecikmesi sembole göre değişebilir";
+  }
+  function marketStatusLabel(item){
+    if(item.type==="stock")return item.marketGroup==="japan"?"JAPONYA · GECİKMELİ":item.marketGroup==="germany"?"ALMANYA · GECİKMELİ":"ABD HİSSE";
+    if(item.type==="index")return item.marketGroup==="japan"?"JAPONYA ENDEKS":item.marketGroup==="germany"?"DAX · YAHOO":"ABD ENDEKS";
+    return item.type==="bist"?"BIST · YAHOO GECİKMELİ":item.type==="gold"?"GRAM ALTIN · HESAPLANAN REFERANS":item.type==="forex"?"FOREX · YAHOO":item.type==="commodity"?"EMTİA · YAHOO":item.provider==="binanceFutures"?"KRİPTO VADELİ · AKTİF":item.provider?.startsWith("okx")?"OKX · AKTİF":"KRİPTO · AKTİF";
+  }
+
   function marketProviderLabel(item){
     if(item.provider?.startsWith("binance")||item.exchange==="BINANCE"||item.exchange==="BINANCE PERP")return "Binance";
     if(item.provider?.startsWith("okx"))return "OKX";
-    if(item.provider==="yahoo"||["bist","gold","forex","commodity","index"].includes(item.type))return "Yahoo Finance";
+    if(item.provider==="yahoo"||["bist","gold","forex","commodity","index","stock"].includes(item.type))return "Yahoo Finance";
     return item.exchange||"";
   }
   function marketDisplayTicker(item){
@@ -1324,7 +1385,7 @@
   }
   function renderInstrumentHeader(item,quote,lastBar) {
     $("instrumentAvatar").textContent=item.ticker.slice(0,2);
-    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="index"?"ABD ENDEKSLERİ":"KRİPTO · "+marketProviderLabel(item).toLocaleUpperCase("tr-TR");
+    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="stock"?(item.marketGroup==="japan"?"JAPONYA · HİSSE":item.marketGroup==="germany"?"ALMANYA · HİSSE":"ABD · HİSSE"):item.type==="index"?(item.marketGroup==="japan"?"JAPONYA · ENDEKS":item.marketGroup==="germany"?"ALMANYA · ENDEKS":"ABD · ENDEKS"):"KRİPTO · "+marketProviderLabel(item).toLocaleUpperCase("tr-TR");
     $("instrumentName").textContent=item.name;
     $("exchangeBadge").textContent=item.exchange;
     $("chartTicker").textContent=marketDisplayTicker(item);
@@ -1352,7 +1413,16 @@
   function filteredWatchlistIds(){
     return watchlist.filter(id=>{
       const item=instrument(id);if(!item)return false;
-      return activeFilter==="all"||(activeFilter==="bist"&&item.type==="bist")||(activeFilter==="crypto"&&item.type==="crypto")||(activeFilter==="gold"&&item.type==="gold")||(activeFilter==="forex"&&item.type==="forex")||(activeFilter==="commodity"&&item.type==="commodity")||(activeFilter==="index"&&item.type==="index");
+      return activeFilter==="all"||
+        (activeFilter==="bist"&&item.type==="bist")||
+        (activeFilter==="crypto"&&item.type==="crypto")||
+        (activeFilter==="gold"&&item.type==="gold")||
+        (activeFilter==="forex"&&item.type==="forex")||
+        (activeFilter==="commodity"&&item.type==="commodity")||
+        (activeFilter==="index"&&item.type==="index")||
+        (activeFilter==="usa"&&item.marketGroup==="usa")||
+        (activeFilter==="japan"&&item.marketGroup==="japan")||
+        (activeFilter==="germany"&&item.marketGroup==="germany");
     });
   }
   function moveWatchlistItem(id,delta){
