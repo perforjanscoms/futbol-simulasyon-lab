@@ -9,6 +9,8 @@
   const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart";
   const ISTFIN = "https://api.istfin.com/v1";
   const ISTFIN_KEY = "bybora_istfin_key_v1";
+  const TWELVE_DATA_KEY = "bybora_twelvedata_key_v1";
+  const TWELVE_DATA_WS = "wss://ws.twelvedata.com/v1/quotes/price";
   const MACD_KEY = "bybora_macd_params_v1";
   const MACD_MIGRATION_KEY = "bybora_macd175_migrated_symbols_v1";
   const STUDY_MIGRATION_KEY = "bybora_study_catalog_migrated_v2";
@@ -219,6 +221,10 @@
   let overlayParams=loadOverlayParams();
 
     let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null;
+  const twelveDataLiveQuotes=new Map();
+  const twelveDataBaseQuotes=new Map();
+  let twelveDataSocket=null,twelveDataReconnectTimer=null,twelveDataHeartbeatTimer=null;
+  let twelveDataRetryDelay=1000,twelveDataWantedSymbols=[],twelveDataSubscriptionSignature="",twelveDataAuthFailed=false;
 
   let activeSymbol = "BINANCE:BTCUSDT";
   let activeInterval = "15m";
@@ -399,6 +405,9 @@
 
   function getIstfinKey() {
     try { return localStorage.getItem(ISTFIN_KEY) || ""; } catch { return ""; }
+  }
+  function getTwelveDataKey() {
+    try { return localStorage.getItem(TWELVE_DATA_KEY) || ""; } catch { return ""; }
   }
 
   function setMessage(title, text, action = false) {
@@ -1358,6 +1367,110 @@
     else if(data.e==="serverShutdown"){try{binanceMarketSocket?.close();}catch{}}
   }
 
+  function setTwelveDataState(label,ready=false){
+    const node=$("twelveDataState");
+    if(node){node.textContent=label;node.classList.toggle("ready",ready);}
+  }
+  function scheduleTwelveDataReconnect(){
+    if(twelveDataReconnectTimer||!getTwelveDataKey()||!twelveDataWantedSymbols.length||twelveDataAuthFailed)return;
+    const delay=twelveDataRetryDelay;
+    twelveDataRetryDelay=Math.min(30000,twelveDataRetryDelay*2);
+    twelveDataReconnectTimer=setTimeout(()=>{twelveDataReconnectTimer=null;connectTwelveDataSocket();},delay);
+  }
+  function updateExternalLiveBar(item,price,timestamp){
+    if(item.id!==activeSymbol||!bars.length||!chart)return;
+    const seconds=({"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000})[activeInterval]||60;
+    const time=Math.floor(timestamp/seconds)*seconds,previous=bars[bars.length-1];
+    if(time<previous.time)return;
+    let bar;
+    if(time===previous.time){
+      previous.close=price;previous.high=Math.max(previous.high,price);previous.low=Math.min(previous.low,price);bar=previous;
+    }else{
+      bar={time,open:previous.close,high:Math.max(previous.close,price),low:Math.min(previous.close,price),close:price,volume:0};
+      bars.push(bar);if(bars.length>2000)bars.shift();
+    }
+    if(chartType==="candles"&&candleSeries)candleSeries.update({time:bar.time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
+    else if(lineSeries)lineSeries.update({time:bar.time,value:bar.close});
+    if(volumeSeries)volumeSeries.update({time:bar.time,value:bar.volume||0,color:bar.close>=bar.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"});
+    try{updateLiveOverlayAndStudies();}catch{}
+    updateMarketRangeLevels();chart.timeScale().scrollToRealTime();
+  }
+  function processTwelveDataMessage(message){
+    if(!message||typeof message!=="object")return;
+    if(message.status==="error"){
+      twelveDataAuthFailed=true;setTwelveDataState("ANAHTAR / PLAN HATASI",false);
+      try{twelveDataSocket?.close();}catch{}return;
+    }
+    if(message.event!=="price")return;
+    const symbol=String(message.symbol||"").toUpperCase(),item=symbols.find(entry=>entry.twelveDataSymbol===symbol),price=Number(message.price);
+    if(!item||!Number.isFinite(price))return;
+    const base=twelveDataBaseQuotes.get(item.id)||{},old=twelveDataLiveQuotes.get(item.id)||{};
+    const referencePrice=Number(base.lastPrice),referenceChange=Number(base.priceChangePercent);
+    const previousClose=Number.isFinite(referencePrice)&&Number.isFinite(referenceChange)&&referenceChange>-100?referencePrice/(1+referenceChange/100):NaN;
+    const change=Number.isFinite(previousClose)&&previousClose!==0?((price/previousClose)-1)*100:Number(old.priceChangePercent??base.priceChangePercent)||0;
+    const volume=Number(message.day_volume);
+    const quote={...base,...old,lastPrice:String(price),priceChangePercent:change,volume:Number.isFinite(volume)?volume:(base.volume??old.volume),receivedAt:Date.now(),twelveDataLive:true};
+    twelveDataLiveQuotes.set(item.id,quote);updateWatchlistQuoteRow(item,quote);setTwelveDataState("CANLI TICK ALINIYOR",true);
+    if(item.id===activeSymbol){
+      renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
+      $("chartSource").textContent="Twelve Data · CANLI";
+      $("dataDelay").textContent="ABD hisse senedi · WebSocket gerçek zamanlı tick";
+      $("lastUpdate").textContent="Canlı fiyat · "+fmtTime();
+      $("chartOverlay").hidden=true;setStatus("ABD HİSSE · TWELVE DATA CANLI","good");
+      const rawTime=Number(message.timestamp),timestamp=Number.isFinite(rawTime)?(rawTime>1e12?Math.floor(rawTime/1000):Math.floor(rawTime)):Math.floor(Date.now()/1000);
+      updateExternalLiveBar(item,price,timestamp);
+    }
+  }
+  function connectTwelveDataSocket(){
+    const key=getTwelveDataKey();
+    if(!key||!twelveDataWantedSymbols.length||twelveDataSocket||!window.WebSocket||twelveDataAuthFailed)return;
+    let socket;try{socket=new WebSocket(TWELVE_DATA_WS+"?apikey="+encodeURIComponent(key));}catch{scheduleTwelveDataReconnect();return;}
+    twelveDataSocket=socket;
+    socket.onopen=()=>{
+      if(twelveDataSocket!==socket)return;
+      twelveDataRetryDelay=1000;
+      try{socket.send(JSON.stringify({action:"subscribe",params:{symbols:twelveDataWantedSymbols.join(",")}}));}catch{}
+      clearInterval(twelveDataHeartbeatTimer);
+      twelveDataHeartbeatTimer=setInterval(()=>{if(socket.readyState===window.WebSocket.OPEN){try{socket.send(JSON.stringify({action:"heartbeat"}));}catch{}}},10000);
+      setTwelveDataState("BAĞLANDI · FİYAT AKIŞI BEKLENİYOR",true);
+    };
+    socket.onmessage=event=>{
+      if(twelveDataSocket!==socket)return;
+      let message;try{message=JSON.parse(event.data);}catch{return;}
+      if(Array.isArray(message))message.forEach(processTwelveDataMessage);else processTwelveDataMessage(message);
+    };
+    socket.onerror=()=>{try{socket.close();}catch{}};
+    socket.onclose=()=>{
+      if(twelveDataSocket!==socket)return;
+      twelveDataSocket=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+      if(!twelveDataAuthFailed){setTwelveDataState("YENİDEN BAĞLANIYOR",false);scheduleTwelveDataReconnect();}
+    };
+  }
+  function syncTwelveDataSubscriptions(){
+    const key=getTwelveDataKey(),ids=[activeSymbol,...watchlist];
+    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.marketGroup==="usa"&&item.twelveDataSymbol).map(item=>item.twelveDataSymbol))].slice(0,8);
+    const signature=wanted.join(",");twelveDataWantedSymbols=wanted;
+    if(!key||!signature){
+      clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+      const socket=twelveDataSocket;twelveDataSocket=null;twelveDataSubscriptionSignature="";
+      if(socket){socket.onclose=null;try{socket.close(1000,"Twelve Data stream stopped");}catch{}}
+      setTwelveDataState(key?"ABD hissesi seçilmedi":"AYARLANMADI",false);return;
+    }
+    if(signature===twelveDataSubscriptionSignature&&twelveDataSocket)return;
+    twelveDataSubscriptionSignature=signature;
+    if(twelveDataSocket){const old=twelveDataSocket;twelveDataSocket=null;old.onclose=null;try{old.close(1000,"subscription update");}catch{}}
+    clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;connectTwelveDataSocket();
+  }
+  function saveTwelveDataKey(){
+    const key=$("twelveDataApiKey").value.trim();
+    if(!key){setSettingsMessage("Twelve Data API anahtarını gir.",true);return;}
+    try{localStorage.setItem(TWELVE_DATA_KEY,key);}catch{setSettingsMessage("API anahtarı bu telefona kaydedilemedi.",true);return;}
+    twelveDataAuthFailed=false;twelveDataSubscriptionSignature="";
+    setTwelveDataState("BAĞLANIYOR",false);
+    setSettingsMessage("Twelve Data anahtarı bu cihaza kaydedildi. ABD hisse akışı başlatılıyor.");
+    syncTwelveDataSubscriptions();
+  }
+
   function marketDelayDescription(item){
     if(item.marketGroup==="japan")return item.exchange==="NIKKEI"?"Nikkei · Yahoo Finance yaklaşık 30 dk gecikmeli":"Tokyo · Yahoo Finance yaklaşık 20 dk gecikmeli";
     if(item.marketGroup==="germany")return "Xetra / DAX · Yahoo Finance yaklaşık 15 dk gecikmeli";
@@ -2180,7 +2293,7 @@
       controls.forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();moveWatchlistItem(item.id,Number(btn.dataset.move));}));host.appendChild(row);
     });
     if(!visible.length){const empty=document.createElement("div");empty.className="subtle-copy";empty.textContent="Bu kategoride izleme sembolü yok.";host.appendChild(empty);}
-    refreshWatchlistQuotes();renderWorkspaceNav();renderWatchOrderToggle();syncBinanceLiveSubscriptions();
+    refreshWatchlistQuotes();renderWorkspaceNav();renderWatchOrderToggle();syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();
   }
   async function refreshWatchlistQuotes(){
     if(watchQuoteBusy)return;watchQuoteBusy=true;
@@ -2190,6 +2303,10 @@
         const quotes=await Promise.all(items.slice(i,i+5).map(async item=>{
           if(isBinanceSpotInstrument(item)){
             const live=binanceLiveQuotes.get(String(item.pair).toUpperCase());
+            if(live&&Date.now()-live.receivedAt<15000)return {item,quote:live};
+          }
+          if(item.twelveDataSymbol){
+            const live=twelveDataLiveQuotes.get(item.id);
             if(live&&Date.now()-live.receivedAt<15000)return {item,quote:live};
           }
           return {item,quote:await fetchQuote(item.id).catch(()=>null)};
@@ -2308,6 +2425,7 @@
     try {
       const result=await getMarketData(item,activeInterval);
       bars=result.bars;
+      if(item.type==="stock"||item.type==="index")twelveDataBaseQuotes.set(item.id,result.quote);
       if (!bars.length) throw new Error("Seçili sembol ve zaman aralığı için mum verisi bulunamadı.");
       clearDrawingRuntime();
       ensureMainSeries();
@@ -2334,15 +2452,15 @@
       const alignedRange=chart.timeScale().getVisibleLogicalRange();
       if(alignedRange)syncRawChartRanges(chart,alignedRange);
       updateMarketRangeLevels();
-      const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):null;
+      const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):item.twelveDataSymbol?twelveDataLiveQuotes.get(item.id):null;
       renderInstrumentHeader(item,liveQuote||result.quote,bars[bars.length-1]);
       $("chartSource").textContent=marketProviderLabel(item);
-      $("dataDelay").textContent=result.delay;
+      $("dataDelay").textContent=liveQuote?.twelveDataLive?"ABD hisse senedi · WebSocket gerçek zamanlı tick":result.delay;
       $("lastUpdate").textContent="Son güncelleme "+fmtTime();
       $("chartStatusText").textContent="GRAFİK AKTİF";
       $("chartLiveStatus").classList.add("ready");
       $("chartOverlay").hidden=true;
-      setStatus(isBinanceSpotInstrument(item)?(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · AKTİF"):item.type==="bist"?"BIST · YAHOO GECİKMELİ":item.type==="gold"?"GRAM ALTIN · HESAPLANAN REFERANS":item.type==="forex"?"FOREX · YAHOO":item.type==="commodity"?"EMTİA · YAHOO":item.type==="index"?"ENDEKS · YAHOO":item.provider==="binanceFutures"?"KRİPTO VADELİ · AKTİF":item.provider?.startsWith("okx")?"OKX · AKTİF":"KRİPTO · AKTİF","good");
+      setStatus(isBinanceSpotInstrument(item)?(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · AKTİF"):liveQuote?.twelveDataLive?"ABD HİSSE · TWELVE DATA CANLI":marketStatusLabel(item),"good");
       updateWatchlist();
       scheduleRefresh();
     } catch(error) {
@@ -2475,6 +2593,8 @@
     $("istfinApiKey").value=getIstfinKey();
     $("istfinState").textContent=getIstfinKey()?"KAYITLI":"AYARLANMADI";
     $("istfinState").classList.toggle("ready",!!getIstfinKey());
+    $("twelveDataApiKey").value=getTwelveDataKey();
+    $("twelveDataState").textContent=getTwelveDataKey()?"KAYITLI":"AYARLANMADI";
   }
 
   function closeSettings() { $("settingsBackdrop").hidden=true; }
@@ -2558,6 +2678,16 @@
     $("closeSettings").addEventListener("click",closeSettings);
     $("settingsBackdrop").addEventListener("click",e=>{if(e.target===$("settingsBackdrop"))closeSettings();});
     $("saveApiKey").addEventListener("click",saveApiKey);
+    $("saveTwelveDataKey").addEventListener("click",saveTwelveDataKey);
+    $("clearTwelveDataKey").addEventListener("click",()=>{
+      localStorage.removeItem(TWELVE_DATA_KEY);$("twelveDataApiKey").value="";
+      twelveDataLiveQuotes.clear();twelveDataAuthFailed=false;twelveDataSubscriptionSignature="";
+      syncTwelveDataSubscriptions();setTwelveDataState("AYARLANMADI",false);
+      setSettingsMessage("Twelve Data anahtarı bu cihazdan silindi.");
+    });
+    $("toggleTwelveDataKeyVisibility").addEventListener("click",()=>{
+      $("twelveDataApiKey").type=$("twelveDataApiKey").type==="password"?"text":"password";
+    });
     $("clearApiKey").addEventListener("click",()=>{
       localStorage.removeItem(ISTFIN_KEY);$("istfinApiKey").value="";
       $("istfinState").textContent="AYARLANMADI";$("istfinState").classList.remove("ready");
@@ -2777,9 +2907,9 @@
     loadMarketCatalogs().catch(()=>{});
     refreshWatchlistQuotes().catch(()=>{});
     watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),30000);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncBinanceLiveSubscriptions();loadChart();refreshWatchlistQuotes();}});
-    window.addEventListener("online",()=>{binanceSocketRetryDelay=1000;syncBinanceLiveSubscriptions();});
-    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();loadChart();refreshWatchlistQuotes();}});
+    window.addEventListener("online",()=>{binanceSocketRetryDelay=1000;syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();});
+    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}});
   }
 
   document.addEventListener("DOMContentLoaded",init);
