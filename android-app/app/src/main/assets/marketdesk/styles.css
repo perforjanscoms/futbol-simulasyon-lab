@@ -1357,3 +1357,51 @@ html,body,.app-shell{background:#05070b!important}
   }
   .quote-change{font-size:8px!important;line-height:1.1!important}
 }
+
+
+/* PR24: make the upper-right quote block compact on mobile. */
+@media(max-width:760px){
+  .instrument-bar{
+    height:48px!important;min-height:48px!important;max-height:48px!important;
+    flex:0 0 48px!important;gap:5px!important;overflow:hidden!important;
+  }
+  .instrument-left{flex:1 1 auto!important;min-width:0!important;gap:6px!important}
+  .instrument-identity{min-width:0!important;max-width:100%!important}
+  .instrument-avatar{width:29px!important;height:29px!important;flex:0 0 29px!important}
+  .instrument-label{font-size:5.5px!important;line-height:1!important;margin:0 0 2px!important}
+  .instrument-title-row{gap:3px!important}
+  .instrument-title-row h1{font-size:10px!important;line-height:1.05!important;max-width:34vw!important}
+  .quote-strip{
+    flex:0 1 47%!important;width:47%!important;max-width:47%!important;min-width:0!important;
+    gap:0!important;align-items:flex-end!important;justify-content:center!important;
+    overflow:hidden!important;
+  }
+  .quote-main{gap:3px!important;margin:0!important;line-height:1!important}
+  .quote-main strong{
+    font-size:10.5px!important;line-height:1!important;letter-spacing:-.025em!important;
+    font-weight:600!important;white-space:nowrap!important;
+  }
+  .quote-change{font-size:6.5px!important;line-height:1!important;white-space:nowrap!important}
+  .quote-high{min-height:7px!important;margin:0!important;line-height:1!important}
+  .quote-high span{font-size:6px!important;line-height:1!important}
+  .quote-high b{font-size:6.5px!important;line-height:1!important;margin-left:2px!important}
+  .quote-details{
+    display:flex!important;flex-direction:row!important;align-items:center!important;
+    justify-content:flex-end!important;gap:4px!important;margin:0!important;padding:0!important;
+    font-size:6px!important;line-height:1!important;white-space:nowrap!important;
+  }
+  .quote-extremes{gap:2px!important;line-height:1!important}
+  .quote-extremes>span{font-size:6px!important;line-height:1!important}
+  .quote-extremes b{font-size:6px!important;line-height:1!important;margin-left:1px!important}
+  .quote-volume{
+    display:inline-block!important;margin:0!important;font-size:5.8px!important;
+    line-height:1!important;white-space:nowrap!important;
+  }
+  .quote-volume b,.quote-volume span{font-size:5.8px!important;line-height:1!important}
+}
+@media(max-width:380px){
+  .instrument-title-row h1{max-width:30vw!important}
+  .quote-strip{flex-basis:50%!important;width:50%!important;max-width:50%!important}
+  .quote-main strong{font-size:9.5px!important}
+  .quote-change{font-size:6px!important}
+}
