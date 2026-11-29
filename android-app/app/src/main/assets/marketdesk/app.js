@@ -116,7 +116,8 @@
     ["HE=F","LEAN HOGS","Yağsız Domuz Eti Vadeli","USD","commodity",2]
   ].map(([pair,ticker,name,currency,type,decimals]) => ({
     id:"YAHOO:"+pair,ticker,name,exchange:type==="forex"?"FOREX":"FUTURES",
-    type,provider:"yahoo",pair,currency,decimals
+    type,provider:"yahoo",pair,currency,decimals,
+    twelveDataSymbol:type==="forex"?pair.slice(0,6).replace(/^([A-Z]{3})([A-Z]{3})$/,"$1/$2"):undefined
   }));
   symbols.push(...yahooMarketSymbols);
   symbols.push({id:"YAHOO:BZF27.NYM",ticker:"BRENT-JAN27",name:"Brent Petrol · Ocak 2027 Vadeli (~94 USD referansı)",exchange:"NYMEX",type:"commodity",provider:"yahoo",pair:"BZF27.NYM",currency:"USD",decimals:2});
@@ -288,7 +289,7 @@
       const pair=id.slice("YAHOO:".length).toUpperCase();
       if(!/^[A-Z0-9.^_-]+(=X|=F|\.NYM)$/.test(pair))return null;
       const forex=pair.endsWith("=X"),raw=forex?pair.slice(0,-2):pair;
-      const item={id,ticker:remote?.ticker||raw,name:remote?.name||(forex?raw.slice(0,3)+" / "+raw.slice(3):"Emtia · "+raw),exchange:forex?"FOREX":pair.endsWith(".NYM")?"NYMEX":"FUTURES",type:forex?"forex":"commodity",provider:"yahoo",pair,currency:forex?raw.slice(3):"USD",decimals:forex?(raw.endsWith("JPY")?3:4):2};
+      const item={id,ticker:remote?.ticker||raw,name:remote?.name||(forex?raw.slice(0,3)+" / "+raw.slice(3):"Emtia · "+raw),exchange:forex?"FOREX":pair.endsWith(".NYM")?"NYMEX":"FUTURES",type:forex?"forex":"commodity",provider:"yahoo",pair,currency:forex?raw.slice(3):"USD",decimals:forex?(raw.endsWith("JPY")?3:raw.endsWith("TRY")?4:5):2,twelveDataSymbol:forex&&raw.length===6?raw.slice(0,3)+"/"+raw.slice(3):undefined};
       symbols.push(item);return item;
     }
     if(id.startsWith("BIST:")){
@@ -453,7 +454,7 @@
 
   function resolveSymbol(query){
     const q=String(query||"").trim().toLocaleLowerCase("tr-TR"),compact=q.toUpperCase().replace(/\s+/g,"");
-    const direct=symbols.find(s=>s.id.toLocaleLowerCase("tr-TR")===q||s.ticker.toLocaleLowerCase("tr-TR")===q||s.name.toLocaleLowerCase("tr-TR")===q||s.pair?.toLocaleLowerCase("tr-TR")===q);
+    const direct=symbols.find(s=>s.id.toLocaleLowerCase("tr-TR")===q||s.ticker.toLocaleLowerCase("tr-TR")===q||s.name.toLocaleLowerCase("tr-TR")===q||s.pair?.toLocaleLowerCase("tr-TR")===q||s.twelveDataSymbol?.toLocaleLowerCase("tr-TR")===q);
     if(direct)return direct.id;
     const aliases={"petkim":"BIST:PETKM","petkm":"BIST:PETKM","gram altın":"GOLD:GRAM_TRY","gram altin":"GOLD:GRAM_TRY","xautryg":"GOLD:GRAM_TRY","paxgtry":"GOLD:GRAM_TRY","paxg/try":"GOLD:GRAM_TRY","gau/try":"GOLD:GRAM_TRY","xu100":"BIST:XU100","bist100":"BIST:XU100","bist 100":"BIST:XU100","bitcoin":"BINANCE:BTCUSDT","btc":"BINANCE:BTCUSDT","btc/usdt":"BINANCE:BTCUSDT","ethereum":"BINANCE:ETHUSDT","eth":"BINANCE:ETHUSDT"};
     const yahooAliases={
@@ -480,9 +481,10 @@
     if(match)return match.id;
     if(/^BIST:[A-Z0-9]{3,8}$/.test(compact)||/^BINANCE:[A-Z0-9]{4,24}$/.test(compact)||/^BINANCE-FUTURES:[A-Z0-9]{4,24}$/.test(compact)||/^OKX:[A-Z0-9]+-[A-Z0-9]+(-SWAP)?$/.test(compact))return compact;
     if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(compact)){const id="YAHOO:"+compact;return ensureInstrument(id)?id:null;}
-    if(/^[A-Z]{6}$/.test(compact)){
+    const forexCompact=compact.replace("/","");
+    if(/^[A-Z]{6}$/.test(forexCompact)){
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
-      if(currencies.has(compact.slice(0,3))&&currencies.has(compact.slice(3))){const id="YAHOO:"+compact+"=X";return ensureInstrument(id)?id:null;}
+      if(currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3))){const id="YAHOO:"+forexCompact+"=X";return ensureInstrument(id)?id:null;}
     }
     if(/^[A-Z0-9]{2,18}USDT$/.test(compact))return "BINANCE:"+compact;
     if(/^[A-Z0-9]{3,8}$/.test(compact))return "BIST:"+compact;
@@ -536,7 +538,7 @@
       marketCatalogLoaded=true;
     })().finally(()=>{marketCatalogPromise=null;});return marketCatalogPromise;
   }
-  function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")).toLocaleLowerCase("tr-TR").includes(q);}
+  function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")+" "+(s.twelveDataSymbol||"")).toLocaleLowerCase("tr-TR").includes(q);}
   
 
     function createChartIfNeeded() {
@@ -1401,6 +1403,15 @@
       twelveDataAuthFailed=true;setTwelveDataState("ANAHTAR / PLAN HATASI",false);
       try{twelveDataSocket?.close();}catch{}return;
     }
+    if(message.event==="subscribe-status"){
+      const failed=Array.isArray(message.fails)?message.fails:[];
+      if(failed.length){
+        const names=failed.map(entry=>entry.symbol||entry).filter(Boolean).join(", ");
+        setTwelveDataState("BAZI SEMBOLLER PLAN DIŞI",false);
+        setSettingsMessage("Twelve Data bu bağlantıda şu sembolleri kabul etmedi: "+names+". Bu semboller için plan/veri erişimini kontrol et.");
+      }
+      return;
+    }
     if(message.event!=="price")return;
     const symbol=String(message.symbol||"").toUpperCase(),item=symbols.find(entry=>entry.twelveDataSymbol===symbol),price=Number(message.price);
     if(!item||!Number.isFinite(price))return;
@@ -1414,9 +1425,10 @@
     if(item.id===activeSymbol){
       renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
       $("chartSource").textContent="Twelve Data · CANLI";
-      $("dataDelay").textContent="ABD hisse senedi · WebSocket gerçek zamanlı tick";
+      $("dataDelay").textContent=item.type==="forex"?"Forex · Twelve Data WebSocket fiyat akışı":"ABD hisse senedi · Twelve Data WebSocket fiyat akışı";
       $("lastUpdate").textContent="Canlı fiyat · "+fmtTime();
-      $("chartOverlay").hidden=true;setStatus("ABD HİSSE · TWELVE DATA CANLI","good");
+      $("chartOverlay").hidden=true;
+      setStatus(item.type==="forex"?"FOREX · TWELVE DATA CANLI":"ABD HİSSE · TWELVE DATA CANLI","good");
       const rawTime=Number(message.timestamp),timestamp=Number.isFinite(rawTime)?(rawTime>1e12?Math.floor(rawTime/1000):Math.floor(rawTime)):Math.floor(Date.now()/1000);
       updateExternalLiveBar(item,price,timestamp);
     }
@@ -1448,13 +1460,13 @@
   }
   function syncTwelveDataSubscriptions(){
     const key=getTwelveDataKey(),ids=[activeSymbol,...watchlist];
-    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.marketGroup==="usa"&&item.twelveDataSymbol).map(item=>item.twelveDataSymbol))].slice(0,8);
+    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.twelveDataSymbol&&(item.marketGroup==="usa"||item.type==="forex")).map(item=>item.twelveDataSymbol))].slice(0,8);
     const signature=wanted.join(",");twelveDataWantedSymbols=wanted;
     if(!key||!signature){
       clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
       const socket=twelveDataSocket;twelveDataSocket=null;twelveDataSubscriptionSignature="";
       if(socket){socket.onclose=null;try{socket.close(1000,"Twelve Data stream stopped");}catch{}}
-      setTwelveDataState(key?"ABD hissesi seçilmedi":"AYARLANMADI",false);return;
+      setTwelveDataState(key?"ABD hissesi / Forex seçilmedi":"AYARLANMADI",false);return;
     }
     if(signature===twelveDataSubscriptionSignature&&twelveDataSocket)return;
     twelveDataSubscriptionSignature=signature;
@@ -1467,7 +1479,7 @@
     try{localStorage.setItem(TWELVE_DATA_KEY,key);}catch{setSettingsMessage("API anahtarı bu telefona kaydedilemedi.",true);return;}
     twelveDataAuthFailed=false;twelveDataSubscriptionSignature="";
     setTwelveDataState("BAĞLANIYOR",false);
-    setSettingsMessage("Twelve Data anahtarı bu cihaza kaydedildi. ABD hisse akışı başlatılıyor.");
+    setSettingsMessage("Twelve Data anahtarı bu cihaza kaydedildi. Seçili ABD hissesi ve Forex pariteleri için canlı akış başlatılıyor.");
     syncTwelveDataSubscriptions();
   }
 
@@ -2312,7 +2324,7 @@
           return {item,quote:await fetchQuote(item.id).catch(()=>null)};
         }));
         for(const result of quotes)if(result.quote){
-          if(result.item.type==="stock"||result.item.type==="index")twelveDataBaseQuotes.set(result.item.id,result.quote);
+          if(result.item.type==="stock"||result.item.type==="index"||result.item.type==="forex")twelveDataBaseQuotes.set(result.item.id,result.quote);
           updateWatchlistQuoteRow(result.item,result.quote);
         }
       }
@@ -2336,10 +2348,10 @@
       try{await loadMarketCatalogs();}catch{}
       if(requestId!==searchRequestId)return;
       symbols.filter(s=>symbolMatches(s,q)).slice(0,20).forEach(appendItem);
-      const upper=q.toUpperCase().replace(/\s+/g,"");
+      const upper=q.toUpperCase().replace(/\s+/g,""),forexCompact=upper.replace("/","");
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
-      const isForex=/^[A-Z]{6}$/.test(upper)&&currencies.has(upper.slice(0,3))&&currencies.has(upper.slice(3));
-      if(isForex){const item=ensureInstrument("YAHOO:"+upper+"=X");if(item)appendItem(item);}
+      const isForex=/^[A-Z]{6}$/.test(forexCompact)&&currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3));
+      if(isForex){const item=ensureInstrument("YAHOO:"+forexCompact+"=X");if(item)appendItem(item);}
       else if(/^[A-Z0-9]{3,8}$/.test(upper)&&!symbols.some(s=>s.id==="BIST:"+upper)){const item=ensureInstrument("BIST:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(upper)){const item=ensureInstrument("YAHOO:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9]{2,18}USDT$/.test(upper)&&!symbols.some(s=>s.ticker===upper)){const item=ensureInstrument("BINANCE-FUTURES:"+upper);if(item)appendItem(item);}
@@ -2428,7 +2440,7 @@
     try {
       const result=await getMarketData(item,activeInterval);
       bars=result.bars;
-      if(item.type==="stock"||item.type==="index")twelveDataBaseQuotes.set(item.id,result.quote);
+      if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,result.quote);
       if (!bars.length) throw new Error("Seçili sembol ve zaman aralığı için mum verisi bulunamadı.");
       clearDrawingRuntime();
       ensureMainSeries();
@@ -2457,13 +2469,13 @@
       updateMarketRangeLevels();
       const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):item.twelveDataSymbol?twelveDataLiveQuotes.get(item.id):null;
       renderInstrumentHeader(item,liveQuote||result.quote,bars[bars.length-1]);
-      $("chartSource").textContent=marketProviderLabel(item);
-      $("dataDelay").textContent=liveQuote?.twelveDataLive?"ABD hisse senedi · WebSocket gerçek zamanlı tick":result.delay;
+      $("chartSource").textContent=liveQuote?.twelveDataLive?"Twelve Data · CANLI":marketProviderLabel(item);
+      $("dataDelay").textContent=liveQuote?.twelveDataLive?(item.type==="forex"?"Forex · Twelve Data WebSocket fiyat akışı":"ABD hisse senedi · Twelve Data WebSocket fiyat akışı"):result.delay;
       $("lastUpdate").textContent="Son güncelleme "+fmtTime();
       $("chartStatusText").textContent="GRAFİK AKTİF";
       $("chartLiveStatus").classList.add("ready");
       $("chartOverlay").hidden=true;
-      setStatus(isBinanceSpotInstrument(item)?(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · AKTİF"):liveQuote?.twelveDataLive?"ABD HİSSE · TWELVE DATA CANLI":marketStatusLabel(item),"good");
+      setStatus(isBinanceSpotInstrument(item)?(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · AKTİF"):liveQuote?.twelveDataLive?(item.type==="forex"?"FOREX · TWELVE DATA CANLI":"ABD HİSSE · TWELVE DATA CANLI"):marketStatusLabel(item),"good");
       updateWatchlist();
       scheduleRefresh();
     } catch(error) {
