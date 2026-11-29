@@ -2311,7 +2311,10 @@
           }
           return {item,quote:await fetchQuote(item.id).catch(()=>null)};
         }));
-        for(const result of quotes)if(result.quote)updateWatchlistQuoteRow(result.item,result.quote);
+        for(const result of quotes)if(result.quote){
+          if(result.item.type==="stock"||result.item.type==="index")twelveDataBaseQuotes.set(result.item.id,result.quote);
+          updateWatchlistQuoteRow(result.item,result.quote);
+        }
       }
     }finally{watchQuoteBusy=false;}
   }
