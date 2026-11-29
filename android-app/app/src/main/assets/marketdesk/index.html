@@ -58,6 +58,9 @@
           <button class="watch-tab" data-watch-filter="forex">Forex</button>
           <button class="watch-tab" data-watch-filter="commodity">Emtia</button>
           <button class="watch-tab" data-watch-filter="index">Endeks</button>
+          <button class="watch-tab" data-watch-filter="usa">ABD</button>
+          <button class="watch-tab" data-watch-filter="japan">Japonya</button>
+          <button class="watch-tab" data-watch-filter="germany">Almanya</button>
         </div>
 
         <div class="watchlist" id="watchlist"></div>
@@ -365,6 +368,24 @@
             <small>Yahoo’nun herkese açık grafik uç noktası resmî API değildir; gecikmeli olabilir, zaman zaman sınırlandırılabilir veya değişebilir. İsteğe bağlı istfin anahtarı yedek olarak kullanılabilir.</small>
           </div>
           <span class="provider-state" id="istfinState">AYARLANMADI</span>
+        </div>
+        <div class="provider-card">
+          <div class="provider-icon">US</div>
+          <div class="provider-copy">
+            <strong>Twelve Data · ABD hisseleri canlı fiyat akışı</strong>
+            <span>API anahtarı eklenirse seçili ve izlenen ABD hisselerinin fiyatları WebSocket üzerinden anlık tick alır. Aynı anda en fazla 8 sembol izlenir.</span>
+            <small>Ücretsiz Basic erişimde gerçek zamanlı ABD verisi bulunsa da WebSocket denemesi sınırlıdır. Sürekli WebSocket erişimi ve uluslararası borsalar ücretli plan/lisans gerektirebilir.</small>
+          </div>
+          <span class="provider-state" id="twelveDataState">AYARLANMADI</span>
+        </div>
+        <label class="field-label" for="twelveDataApiKey">Twelve Data API anahtarı · isteğe bağlı</label>
+        <div class="secret-input">
+          <input id="twelveDataApiKey" type="password" autocomplete="off" placeholder="Twelve Data API key">
+          <button id="toggleTwelveDataKeyVisibility" type="button" aria-label="Anahtarı göster">◉</button>
+        </div>
+        <div class="settings-actions">
+          <button class="secondary-button" id="clearTwelveDataKey">Anahtarı sil</button>
+          <button class="primary-button" id="saveTwelveDataKey">Anahtarı kaydet ve bağlan</button>
         </div>
         <label class="field-label" for="istfinApiKey">İsteğe bağlı istfin yedek API anahtarı</label>
         <div class="secret-input">
