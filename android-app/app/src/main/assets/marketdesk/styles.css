@@ -1405,3 +1405,9 @@ html,body,.app-shell{background:#05070b!important}
   .quote-main strong{font-size:9.5px!important}
   .quote-change{font-size:6px!important}
 }
+
+
+/* PR25: country market filters remain in one swipeable row on phones. */
+.watch-tabs{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important}
+.watch-tabs::-webkit-scrollbar{display:none!important}
+.watch-tabs .watch-tab{flex:0 0 auto!important;min-width:43px!important;padding:0 7px!important;white-space:nowrap!important}
