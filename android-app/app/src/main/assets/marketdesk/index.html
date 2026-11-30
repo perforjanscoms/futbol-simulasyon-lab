@@ -370,11 +370,20 @@
           <span class="provider-state" id="istfinState">AYARLANMADI</span>
         </div>
         <div class="provider-card">
+          <div class="provider-icon">FX</div>
+          <div class="provider-copy">
+            <strong>Biquote · Forex canlı tick akışı</strong>
+            <span>Forex pariteleri API anahtarı gerektirmeyen SignalR/WebSocket bağlantısıyla izlenir. Fiyat, sağlayıcıdan her yeni tick ulaştığında grafiğe ve izleme listesine aktarılır.</span>
+            <small>Kaynak MT5 broker kotasyonudur; Forex piyasasında tek ve birleşik bir fiyat bulunmadığından broker fiyatları farklılaşabilir. Grafik referansı için kullanılır, işlem yaptığın kurumun alış/satış kotasyonunun yerine geçmez.</small>
+          </div>
+          <span class="provider-state" id="biquoteState">FOREX SEÇİLİNCE BAĞLANIR</span>
+        </div>
+        <div class="provider-card">
           <div class="provider-icon">US</div>
           <div class="provider-copy">
-            <strong>Twelve Data · ABD hisseleri ve Forex canlı fiyat akışı</strong>
-            <span>API anahtarı eklenirse seçili/izlenen ABD hisseleri ve Forex pariteleri WebSocket üzerinden fiyat mesajı geldikçe güncellenir. Uygulama bir bağlantıda en fazla 8 sembol izler.</span>
-            <small>Basic/Grow planlarında yalnızca izin verilen deneme sembolleriyle 8 eşzamanlı abonelik test edilebilir (ör. EUR/USD). Diğer pariteler için plan ve sembol erişimi gerekir. Her paritede saniyede bir yeni fiyat garantisi yoktur; akış sağlayıcının gönderdiği sıklıktadır.</small>
+            <strong>Twelve Data · ABD hisseleri ve Forex yedek akışı</strong>
+            <span>Kaydedilmiş API anahtarıyla ABD hisseleri ve Forex için ikinci fiyat kaynağı kullanılır. Forex'te hızlı ana akış Biquote'tur; Twelve Data gerektiğinde yedek olur.</span>
+            <small>Basic/Grow planlarında izin verilen deneme sembolleriyle en fazla 8 eşzamanlı abonelik test edilebilir. Twelve Data güncellemeleri her paritede saniyede bir gelmeyebilir.</small>
           </div>
           <span class="provider-state" id="twelveDataState">AYARLANMADI</span>
         </div>
