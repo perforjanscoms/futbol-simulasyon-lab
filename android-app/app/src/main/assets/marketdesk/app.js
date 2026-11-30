@@ -1428,7 +1428,11 @@
       const script=document.createElement("script");
       script.src=BIQUOTE_SIGNALR_CDN;
       script.async=true;
-      script.onload=()=>resolve(!!window.signalR?.HubConnectionBuilder);
+      script.onload=()=>{
+        const loaded=!!window.signalR?.HubConnectionBuilder;
+        if(!loaded)biQuoteSignalRPromise=null;
+        resolve(loaded);
+      };
       script.onerror=()=>{
         biQuoteSignalRPromise=null;
         setBiQuoteState("AKIŞ KÜTÜPHANESİ YÜKLENEMEDİ",false);
@@ -1460,12 +1464,16 @@
     }
   }
   async function ensureBiQuoteConnection(){
-    if(biQuoteConnection&&biQuoteConnection.state===window.signalR?.HubConnectionState?.Connected)return true;
+    const state=biQuoteConnection?.state;
+    if(state==="Connected")return true;
     if(biQuoteStartPromise)return biQuoteStartPromise;
+    if(biQuoteConnection&&state!=="Disconnected")return false;
     const loaded=await loadBiQuoteSignalR();
     if(!loaded){scheduleBiQuoteReconnect();return false;}
-    if(biQuoteConnection&&biQuoteConnection.state===window.signalR?.HubConnectionState?.Connected)return true;
+    const currentState=biQuoteConnection?.state;
+    if(currentState==="Connected")return true;
     if(biQuoteStartPromise)return biQuoteStartPromise;
+    if(biQuoteConnection&&currentState!=="Disconnected")return false;
     const signalR=window.signalR;
     const connection=new signalR.HubConnectionBuilder()
       .withUrl(BIQUOTE_HUB)
