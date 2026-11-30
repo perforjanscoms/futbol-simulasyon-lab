@@ -370,11 +370,20 @@
           <span class="provider-state" id="istfinState">AYARLANMADI</span>
         </div>
         <div class="provider-card">
+          <div class="provider-icon">FX</div>
+          <div class="provider-copy">
+            <strong>BiQuote · Forex MT5 tick akışı</strong>
+            <span>Forex pariteleri seçildiğinde ana fiyat akışı otomatik açılır. API anahtarı gerekmez; MT5 kaynaklı yeni bid/ask fiyat tick'i geldiği anda orta fiyat grafiğe ve izleme listesine işlenir.</span>
+            <small>Bu, tek bir aracı kurum MT5 veri kaynağıdır; bankalararası tek bir merkezî fiyat değildir ve broker kotasyonları farklılaşabilir. Yeni tick oluşmadığı sakin anlarda fiyatın değişmemesi normaldir.</small>
+          </div>
+          <span class="provider-state" id="biQuoteState">FOREX SEÇİLİNCE BAĞLANIR</span>
+        </div>
+        <div class="provider-card">
           <div class="provider-icon">US</div>
           <div class="provider-copy">
-            <strong>Twelve Data · ABD hisseleri ve Forex canlı fiyat akışı</strong>
-            <span>API anahtarı eklenirse seçili/izlenen ABD hisseleri ve Forex pariteleri WebSocket üzerinden fiyat mesajı geldikçe güncellenir. Uygulama bir bağlantıda en fazla 8 sembol izler.</span>
-            <small>Basic/Grow planlarında yalnızca izin verilen deneme sembolleriyle 8 eşzamanlı abonelik test edilebilir (ör. EUR/USD). Diğer pariteler için plan ve sembol erişimi gerekir. Her paritede saniyede bir yeni fiyat garantisi yoktur; akış sağlayıcının gönderdiği sıklıktadır.</small>
+            <strong>Twelve Data · ABD hisseleri ve Forex yedek akışı</strong>
+            <span>API anahtarı ABD hisseleri için kullanılır. BiQuote bağlantısı kurulamazsa Forex paritelerinde mevcut Twelve Data WebSocket yedek olarak devreye girer. Bir bağlantıda en fazla 8 sembol izlenir.</span>
+            <small>Basic/Grow planlarında yalnızca izin verilen deneme sembolleri izlenebilir. Twelve Data Forex akışı BiQuote kadar sık güncellenmeyebilir; yedek bağlantı olarak değerlendirilir.</small>
           </div>
           <span class="provider-state" id="twelveDataState">AYARLANMADI</span>
         </div>
