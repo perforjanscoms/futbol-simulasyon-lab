@@ -1464,6 +1464,8 @@
     if(biQuoteStartPromise)return biQuoteStartPromise;
     const loaded=await loadBiQuoteSignalR();
     if(!loaded){scheduleBiQuoteReconnect();return false;}
+    if(biQuoteConnection&&biQuoteConnection.state===window.signalR?.HubConnectionState?.Connected)return true;
+    if(biQuoteStartPromise)return biQuoteStartPromise;
     const signalR=window.signalR;
     const connection=new signalR.HubConnectionBuilder()
       .withUrl(BIQUOTE_HUB)
@@ -1632,7 +1634,7 @@
   }
   function syncTwelveDataSubscriptions(){
     const key=getTwelveDataKey(),ids=[activeSymbol,...watchlist];
-    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.twelveDataSymbol&&(item.marketGroup==="usa"||(item.type==="forex"&&!biQuoteConnected))).map(item=>item.twelveDataSymbol))].slice(0,8);
+    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.twelveDataSymbol&&(item.marketGroup==="usa"||item.type==="forex")).map(item=>item.twelveDataSymbol))].slice(0,8);
     const signature=wanted.join(",");twelveDataWantedSymbols=wanted;
     if(!key||!signature){
       clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
