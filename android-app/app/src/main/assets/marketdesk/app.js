@@ -232,6 +232,8 @@
   let biQuoteConnection=null,biQuoteStartPromise=null,biQuoteSignalRPromise=null;
   let biQuoteConnected=false,biQuoteReconnectTimer=null,biQuoteRetryDelay=2000;
   let biQuoteWantedSymbols=[],biQuoteSubscribedSymbols=new Set();
+  const BIQUOTE_ACTIVE_SNAPSHOT_MS=1000;
+  let biQuoteSnapshotTimer=null,biQuoteSnapshotBusy=false,biQuoteSnapshotRequestedAt=0;
 
   let activeSymbol = "BINANCE:BTCUSDT";
   let activeInterval = "15m";
@@ -1535,7 +1537,31 @@
     if(!navigator.onLine){setBiQuoteState("İNTERNET BEKLENİYOR",false);return;}
     setBiQuoteState(biQuoteConnected?"TICK AKIŞI BAĞLI":"BAĞLANIYOR",biQuoteConnected);
     const connected=await ensureBiQuoteConnection();
-    if(connected)await updateBiQuoteSubscriptions();
+    if(connected){
+      await updateBiQuoteSubscriptions();
+      refreshActiveBiQuoteSnapshot();
+    }
+  }
+  async function refreshActiveBiQuoteSnapshot(){
+    const item=instrument(activeSymbol);
+    const symbol=getBiQuoteSymbol(item);
+    const connection=biQuoteConnection;
+    if(!symbol||!connection||connection.state!==window.signalR?.HubConnectionState?.Connected||!navigator.onLine)return;
+    const now=Date.now();
+    if(biQuoteSnapshotBusy||now-biQuoteSnapshotRequestedAt<900)return;
+    biQuoteSnapshotBusy=true;
+    biQuoteSnapshotRequestedAt=now;
+    const requestStartedAt=now,requestedInstrumentId=item.id;
+    try{
+      const tick=await connection.invoke("GetLatestTick",symbol);
+      const newerPush=biQuoteLiveQuotes.get(requestedInstrumentId);
+      if(newerPush&&newerPush.receivedAt>requestStartedAt)return;
+      processBiQuoteTick(tick);
+    }catch{
+      // The push stream remains primary; a failed snapshot must not interrupt it.
+    }finally{
+      biQuoteSnapshotBusy=false;
+    }
   }
   function processBiQuoteTick(tick){
     if(!tick||typeof tick!=="object")return;
@@ -1549,6 +1575,7 @@
     const tickTime=Number.isFinite(parsedTime)?Math.floor(parsedTime/1000):Math.floor(Date.now()/1000);
     const previous=biQuoteLiveQuotes.get(item.id);
     if(previous?.tickTime&&tickTime<previous.tickTime)return;
+    if(previous&&previous.tickTime===tickTime&&Number(previous.lastPrice)===price)return;
     const base=twelveDataBaseQuotes.get(item.id)||{};
     const old=previous||{};
     const providerChange=Number(tick.dayDiffPercent??tick.DayDiffPercent);
@@ -3109,10 +3136,11 @@
     loadMarketCatalogs().catch(()=>{});
     refreshWatchlistQuotes().catch(()=>{});
     syncBiQuoteSubscriptions();
+    biQuoteSnapshotTimer=setInterval(()=>{if(!document.hidden)refreshActiveBiQuoteSnapshot();},BIQUOTE_ACTIVE_SNAPSHOT_MS);
     watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),30000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();loadChart();refreshWatchlistQuotes();}});
     window.addEventListener("online",()=>{binanceSocketRetryDelay=1000;syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();});
-    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
+    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);clearInterval(biQuoteSnapshotTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
   }
 
   document.addEventListener("DOMContentLoaded",init);
