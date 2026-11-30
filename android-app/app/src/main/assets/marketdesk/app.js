@@ -2488,7 +2488,7 @@
           }
           if(item.type==="forex"){
             const fast=biquoteLiveQuotes.get(item.id);
-            if(fast)return {item,quote:fast};
+            if(fast&&(Date.now()-fast.receivedAt<30000||fast.marketState==="closed"))return {item,quote:fast};
           }
           if(item.twelveDataSymbol){
             const live=twelveDataLiveQuotes.get(item.id);
