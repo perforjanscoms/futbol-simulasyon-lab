@@ -2645,7 +2645,8 @@
       const alignedRange=chart.timeScale().getVisibleLogicalRange();
       if(alignedRange)syncRawChartRanges(chart,alignedRange);
       updateMarketRangeLevels();
-      const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):(item.type==="forex"?biQuoteLiveQuotes.get(item.id):null)||(item.twelveDataSymbol?twelveDataLiveQuotes.get(item.id):null);
+      const fastForexQuote=item.type==="forex"?biQuoteLiveQuotes.get(item.id):null;
+      const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):(fastForexQuote&&Date.now()-fastForexQuote.receivedAt<45000?fastForexQuote:null)||(item.twelveDataSymbol?twelveDataLiveQuotes.get(item.id):null);
       renderInstrumentHeader(item,liveQuote||result.quote,bars[bars.length-1]);
       $("chartSource").textContent=liveQuote?.biQuoteLive?"BiQuote · MT5 TICK":liveQuote?.twelveDataLive?"Twelve Data · CANLI":marketProviderLabel(item);
       $("dataDelay").textContent=liveQuote?.biQuoteLive?"Forex · MT5 aracı kurum tick akışı · tick geldikçe":liveQuote?.twelveDataLive?(item.type==="forex"?"Forex · Twelve Data yedek WebSocket akışı":"ABD hisse senedi · Twelve Data WebSocket fiyat akışı"):result.delay;
