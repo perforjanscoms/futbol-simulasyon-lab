@@ -154,9 +154,6 @@ public final class PriceAlertMonitorService extends Service {
             cpuWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
                     "BYBORA:PriceAlertMonitor");
             cpuWakeLock.setReferenceCounted(false);
-            try { cpuWakeLock.acquire(); } catch (Exception exception) {
-                Log.w(TAG, "Could not acquire alert monitor wake lock", exception);
-            }
         }
         httpClient = new OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
@@ -179,6 +176,7 @@ public final class PriceAlertMonitorService extends Service {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
+        if (hasValidatedNetwork) acquireCpuWakeLock();
         if (worker != null) worker.execute(this::refreshFeedsAndFallbackQuotes);
         return START_STICKY;
     }
@@ -194,6 +192,7 @@ public final class PriceAlertMonitorService extends Service {
             @Override
             public void onAvailable(Network network) {
                 hasValidatedNetwork = true;
+                acquireCpuWakeLock();
                 executeWorker(() -> {
                     stopBiQuoteConnection();
                     closeSocket(binanceSpotSocket); binanceSpotSocket = null; spotSignature = "";
@@ -208,12 +207,18 @@ public final class PriceAlertMonitorService extends Service {
                         && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                         && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
                 hasValidatedNetwork = validated;
-                if (validated) executeWorker(PriceAlertMonitorService.this::refreshFeedsAndFallbackQuotes);
+                if (validated) {
+                    acquireCpuWakeLock();
+                    executeWorker(PriceAlertMonitorService.this::refreshFeedsAndFallbackQuotes);
+                } else {
+                    releaseCpuWakeLock();
+                }
             }
 
             @Override
             public void onLost(Network network) {
                 hasValidatedNetwork = false;
+                releaseCpuWakeLock();
                 executeWorker(PriceAlertMonitorService.this::stopBiQuoteConnection);
             }
         };
@@ -260,9 +265,11 @@ public final class PriceAlertMonitorService extends Service {
         }
 
         if (!hasValidatedNetwork) {
+            releaseCpuWakeLock();
             updateServiceNotification("İnternet bekleniyor · " + active.size() + " alarm");
             return;
         }
+        acquireCpuWakeLock();
 
         List<String> forexSymbols = new ArrayList<>();
         List<String> spotPairs = new ArrayList<>();
@@ -735,6 +742,20 @@ public final class PriceAlertMonitorService extends Service {
         return joined.toString();
     }
 
+    private void acquireCpuWakeLock() {
+        if (cpuWakeLock != null && !cpuWakeLock.isHeld()) {
+            try { cpuWakeLock.acquire(); } catch (Exception exception) {
+                Log.w(TAG, "Could not acquire alert monitor wake lock", exception);
+            }
+        }
+    }
+
+    private void releaseCpuWakeLock() {
+        if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
+            try { cpuWakeLock.release(); } catch (Exception ignored) {}
+        }
+    }
+
     private void closeSocket(WebSocket socket) {
         if (socket != null) {
             try { socket.close(1000, "alert subscriptions updated"); } catch (Exception ignored) {}
@@ -762,9 +783,7 @@ public final class PriceAlertMonitorService extends Service {
             httpClient.connectionPool().evictAll();
         }
         if (worker != null) worker.shutdownNow();
-        if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
-            try { cpuWakeLock.release(); } catch (Exception ignored) {}
-        }
+        releaseCpuWakeLock();
         cpuWakeLock = null;
         super.onDestroy();
     }
