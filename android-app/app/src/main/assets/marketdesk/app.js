@@ -260,6 +260,11 @@
   let priceAlerts = loadPriceAlerts();
   let alertPollBusy = false;
   let alertPollTimer = null;
+  let nativeBackgroundMonitoringActive=false;
+  let nativeNetworkOnline=null;
+  let networkRecoveryTimer=null,networkRecoveryBusy=false;
+  let lastNetworkRecoveryAt=0;
+  let nativeAlertRestoreTimer=null;
   let isLoading = false;
   let pendingReload = false;
   let symbolSearchTimer = null;
@@ -1389,21 +1394,35 @@
   }
   function updateExternalLiveBar(item,price,timestamp){
     if(item.id!==activeSymbol||!bars.length||!chart)return;
+    const timeScale=chart.timeScale();
+    const visibleRange=timeScale.getVisibleLogicalRange();
+    const oldLength=bars.length,oldLastIndex=oldLength-1;
     const seconds=({"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000})[activeInterval]||60;
     const time=Math.floor(timestamp/seconds)*seconds,previous=bars[bars.length-1];
     if(time<previous.time)return;
-    let bar;
+    let bar,newBar=false,trimmed=false;
     if(time===previous.time){
       previous.close=price;previous.high=Math.max(previous.high,price);previous.low=Math.min(previous.low,price);bar=previous;
     }else{
       bar={time,open:previous.close,high:Math.max(previous.close,price),low:Math.min(previous.close,price),close:price,volume:0};
-      bars.push(bar);if(bars.length>2000)bars.shift();
+      bars.push(bar);newBar=true;
+      if(bars.length>2000){bars.shift();trimmed=true;}
     }
     if(chartType==="candles"&&candleSeries)candleSeries.update({time:bar.time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
     else if(lineSeries)lineSeries.update({time:bar.time,value:bar.close});
     if(volumeSeries)volumeSeries.update({time:bar.time,value:bar.volume||0,color:bar.close>=bar.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"});
     try{updateLiveOverlayAndStudies();}catch{}
-    updateMarketRangeLevels();chart.timeScale().scrollToRealTime();
+    if(newBar&&visibleRange){
+      const wasFollowing=visibleRange.to>=oldLastIndex-0.75;
+      const shift=trimmed?-1:(wasFollowing?1:0);
+      try{
+        timeScale.setVisibleLogicalRange({
+          from:Math.max(0,visibleRange.from+shift),
+          to:Math.max(1,visibleRange.to+shift)
+        });
+      }catch{}
+    }
+    updateMarketRangeLevels();
   }
   function setBiQuoteState(label,ready=false){
     const node=$("biQuoteState");
@@ -1534,7 +1553,7 @@
       if(biQuoteConnection)await updateBiQuoteSubscriptions();
       return;
     }
-    if(!navigator.onLine){setBiQuoteState("İNTERNET BEKLENİYOR",false);return;}
+    if(!navigator.onLine&&nativeNetworkOnline!==true){setBiQuoteState("İNTERNET BEKLENİYOR",false);return;}
     setBiQuoteState(biQuoteConnected?"TICK AKIŞI BAĞLI":"BAĞLANIYOR",biQuoteConnected);
     const connected=await ensureBiQuoteConnection();
     if(connected){
@@ -1546,7 +1565,7 @@
     const item=instrument(activeSymbol);
     const symbol=getBiQuoteSymbol(item);
     const connection=biQuoteConnection;
-    if(!symbol||!connection||connection.state!==window.signalR?.HubConnectionState?.Connected||!navigator.onLine)return;
+    if(!symbol||!connection||connection.state!==window.signalR?.HubConnectionState?.Connected||(!navigator.onLine&&nativeNetworkOnline!==true))return;
     const now=Date.now();
     if(biQuoteSnapshotBusy||now-biQuoteSnapshotRequestedAt<900)return;
     biQuoteSnapshotBusy=true;
@@ -1794,6 +1813,65 @@
       document.querySelectorAll("[data-watch-filter]").forEach(b=>b.classList.toggle("active",b.dataset.watchFilter==="all"));
       updateWatchlist();toast(next.length+" sembol içe aktarıldı.");
     }catch(error){toast(error.message||"İzleme listesi dosyası okunamadı.");}
+  }
+
+  function exportWorkspacesBackup(){
+    if(activeWorkspaceId)saveActiveWorkspace();
+    const ids=[...new Set([...Object.keys(workspacesBySymbol),...watchlist,activeSymbol])];
+    const metadata=ids.map(id=>{
+      const item=instrument(id)||ensureInstrument(id);
+      return item?{id:item.id,ticker:item.ticker,name:item.name,exchange:item.exchange,type:item.type,provider:item.provider,pair:item.pair,currency:item.currency,decimals:item.decimals,marketGroup:item.marketGroup,twelveDataSymbol:item.twelveDataSymbol}:null;
+    }).filter(Boolean);
+    const payload={
+      format:"BYBORA_MARKET_DESK_WORKSPACES",version:1,
+      exportedAt:new Date().toISOString(),symbols:metadata,
+      workspaces:JSON.parse(JSON.stringify(workspacesBySymbol))
+    };
+    if(!window.ByboraNative?.saveWorkspaceFile){toast("Android çalışma alanı dosya kaydetme desteği bulunamadı.");return;}
+    window.ByboraNative.saveWorkspaceFile(JSON.stringify(payload,null,2));
+  }
+  function importWorkspacesBackup(){
+    if(!window.ByboraNative?.openWorkspaceFile){toast("Android çalışma alanı dosya açma desteği bulunamadı.");return;}
+    window.ByboraNative.openWorkspaceFile();
+  }
+  function handleWorkspaceImport(jsonText){
+    try{
+      const payload=JSON.parse(String(jsonText||""));
+      if(payload?.format!=="BYBORA_MARKET_DESK_WORKSPACES"||!payload.workspaces||typeof payload.workspaces!=="object"||Array.isArray(payload.workspaces)){
+        throw new Error("Dosya geçerli bir BYBORA çalışma alanı yedeği değil.");
+      }
+      if(Array.isArray(payload.symbols)){
+        for(const meta of payload.symbols){
+          if(meta&&typeof meta.id==="string")registerMarketSymbols([{...meta}]);
+        }
+      }
+      let imported=0;
+      const next={...workspacesBySymbol};
+      for(const [symbol,list] of Object.entries(payload.workspaces)){
+        if(!Array.isArray(list)||!symbol||!ensureInstrument(symbol))continue;
+        const current=Array.isArray(next[symbol])?next[symbol]:[];
+        const byId=new Map(current.filter(w=>w&&typeof w.id==="string").map(w=>[w.id,w]));
+        for(const raw of list){
+          if(!raw||typeof raw!=="object"||typeof raw.id!=="string"||!raw.id)continue;
+          const interval=intervals.includes(raw.interval)?raw.interval:"15m";
+          const clean={
+            ...raw,id:raw.id.slice(0,100),
+            number:Math.max(1,Number(raw.number)||byId.size+1),
+            name:String(raw.name||("Çalışma Alanı ("+(byId.size+1)+")")).slice(0,36),
+            symbol,interval,chartType:raw.chartType==="line"?"line":"candles",
+            drawings:Array.isArray(raw.drawings)?raw.drawings.slice(0,300):[],
+            createdAt:Number(raw.createdAt)||Date.now(),updatedAt:Number(raw.updatedAt)||Date.now()
+          };
+          byId.set(clean.id,clean);imported++;
+        }
+        next[symbol]=[...byId.values()].slice(-40);
+      }
+      if(!imported)throw new Error("Dosyada içe aktarılabilecek çalışma alanı bulunamadı.");
+      workspacesBySymbol=next;saveWorkspaceIndex();renderWorkspaceNav();
+      if(activeWorkspaceId&&activeWorkspace())openWorkspace(activeWorkspaceId);
+      else if(activeWorkspaceId){activeWorkspaceId=null;showRawChart();}
+      toast(imported+" çalışma alanı içe aktarıldı.");
+    }catch(error){toast(error.message||"Çalışma alanı dosyası okunamadı.");}
   }
 
   function loadWorkspaces(){
@@ -2707,7 +2785,7 @@
       isLoading=false;
       if (pendingReload) {
         pendingReload=false;
-        setTimeout(() => loadChart(), 0);
+        setTimeout(() => loadChart(true), 0);
       }
     }
   }
@@ -2850,6 +2928,8 @@
     document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();$("symbolSearch").focus();}});
     $("exportWatchlist").addEventListener("click",exportWatchlistBackup);
     $("importWatchlist").addEventListener("click",importWatchlistBackup);
+    $("exportWorkspaces").addEventListener("click",exportWorkspacesBackup);
+    $("importWorkspaces").addEventListener("click",importWorkspacesBackup);
     $("toggleWatchOrderControls").addEventListener("click",toggleWatchOrderControls);
     document.querySelectorAll("[data-watch-filter]").forEach(b=>b.addEventListener("click",()=>{
       activeFilter=b.dataset.watchFilter;document.querySelectorAll("[data-watch-filter]").forEach(x=>x.classList.toggle("active",x===b));updateWatchlist();
@@ -3014,7 +3094,52 @@
 
 
   function loadPriceAlerts(){try{const v=JSON.parse(localStorage.getItem(ALERTS_KEY)||"[]");return Array.isArray(v)?v.filter(a=>a&&a.id&&a.symbol&&Number.isFinite(Number(a.target))&&ensureInstrument(a.symbol)):[];}catch{return [];}}
-  function savePriceAlerts(){try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}}
+  function syncNativeBackgroundAlerts(){
+    if(!window.ByboraNative?.syncBackgroundPriceAlerts){nativeBackgroundMonitoringActive=false;return false;}
+    const alerts=priceAlerts.map(alert=>{
+      const item=instrument(alert.symbol)||ensureInstrument(alert.symbol);
+      return {
+        id:String(alert.id),symbol:alert.symbol,ticker:alert.ticker||item?.ticker||alert.symbol,
+        name:alert.name||item?.name||alert.symbol,direction:alert.direction,target:Number(alert.target),
+        active:!!alert.active,triggered:!!alert.triggered,createdAt:Number(alert.createdAt)||Date.now(),
+        pair:item?.pair||"",type:item?.type||"",provider:item?.provider||(
+          alert.symbol.startsWith("BINANCE-FUTURES:")?"binanceFutures":
+          alert.symbol.startsWith("BINANCE:")?"binanceSpot":""),
+        decimals:item?.decimals??4,marketGroup:item?.marketGroup||""
+      };
+    });
+    try{
+      const started=window.ByboraNative.syncBackgroundPriceAlerts(JSON.stringify(alerts));
+      nativeBackgroundMonitoringActive=!!started&&alerts.some(a=>a.active&&!a.triggered);
+      return nativeBackgroundMonitoringActive;
+    }catch{nativeBackgroundMonitoringActive=false;return false;}
+  }
+  function restoreNativeBackgroundAlarmState(){
+    if(!window.ByboraNative?.getBackgroundPriceAlerts)return;
+    try{
+      const stored=JSON.parse(window.ByboraNative.getBackgroundPriceAlerts()||"[]");
+      if(!Array.isArray(stored)||!stored.length)return;
+      const byId=new Map(stored.map(a=>[String(a.id),a]));
+      let changed=false;
+      priceAlerts=priceAlerts.map(local=>{
+        const remote=byId.get(String(local.id));if(!remote)return local;
+        const merged={...local};
+        ["active","triggered","triggeredAt","triggeredPrice","lastPrice","lastCheckedAt","lastError"].forEach(key=>{
+          if(remote[key]!==undefined&&remote[key]!==null&&remote[key]!==merged[key]){merged[key]=remote[key];changed=true;}
+        });
+        return merged;
+      });
+      if(changed){
+        try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}
+        renderPriceAlerts();
+      }
+      nativeBackgroundMonitoringActive=stored.some(a=>a.active&&!a.triggered);
+    }catch{}
+  }
+  function savePriceAlerts(){
+    try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}
+    syncNativeBackgroundAlerts();
+  }
   function updateAlertCount(){const n=$("alertCount");if(n)n.textContent=String(priceAlerts.filter(a=>a.active).length);}
   function alertPriceText(a){return fmtPrice(Number(a.target),instrument(a.symbol)?.decimals||2);}
   function formatAlarmDateTime(timestamp){
@@ -3048,7 +3173,11 @@
     const item=instrument(),target=Number(String($("alertPrice").value).replace(",",".")),direction=$("alertDirection").value;
     if(!item){toast("Önce alarm kuracağın sembolü aç.");return;}if(!Number.isFinite(target)||target<=0){toast("Geçerli bir fiyat seviyesi gir.");return;}
     priceAlerts.unshift({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),symbol:item.id,ticker:item.ticker,name:item.name,direction,target,active:true,triggered:false,createdAt:Date.now()});
-    savePriceAlerts();renderPriceAlerts();$("alertPrice").value="";toast(item.ticker+" için fiyat alarmı kuruldu.");
+    savePriceAlerts();renderPriceAlerts();$("alertPrice").value="";
+    if(!nativeBackgroundMonitoringActive){
+      if(window.ByboraNative?.hasNotificationPermission?.())toast(item.ticker+" alarmı kuruldu. Arka plan izleme başlatılıyor.");
+      else {toast("Alarm kuruldu. Uygulama kapalıyken bildirim için Android bildirim iznini aç.");requestAlertNotifications();}
+    }else toast(item.ticker+" alarmı kuruldu; arka planda izleniyor.");
   }
   async function fetchAlarmQuoteWithRetry(symbol){
     let errorText="Fiyat verisi alınamadı.";
@@ -3064,6 +3193,8 @@
   }
   async function checkPriceAlerts(){
     if(alertPollBusy||document.hidden)return;
+    restoreNativeBackgroundAlarmState();
+    if(nativeBackgroundMonitoringActive)return;
     const active=priceAlerts.filter(a=>a.active&&!a.triggered&&ensureInstrument(a.symbol));if(!active.length)return;
     alertPollBusy=true;
     try{
@@ -3090,16 +3221,78 @@
       if(triggeredCount)toast(triggeredCount+" fiyat alarmı tetiklendi.");
     }finally{alertPollBusy=false;}
   }
-  function startPriceAlertPolling(){if(alertPollTimer)clearInterval(alertPollTimer);checkPriceAlerts().catch(()=>{});alertPollTimer=setInterval(()=>checkPriceAlerts().catch(()=>{}),15000);}
+  function startPriceAlertPolling(){
+    if(alertPollTimer)clearInterval(alertPollTimer);
+    checkPriceAlerts().catch(()=>{});
+    alertPollTimer=setInterval(()=>checkPriceAlerts().catch(()=>{}),15000);
+    if(nativeAlertRestoreTimer)clearInterval(nativeAlertRestoreTimer);
+    nativeAlertRestoreTimer=setInterval(()=>{if(!document.hidden)restoreNativeBackgroundAlarmState();},5000);
+  }
 
+  function closeAndResetMarketStreams(){
+    clearTimeout(binanceSocketReconnectTimer);binanceSocketReconnectTimer=null;
+    clearTimeout(binanceSocketRotationTimer);binanceSocketRotationTimer=null;
+    const binance=binanceMarketSocket;binanceMarketSocket=null;binanceActiveStreams.clear();
+    if(binance){binance.onclose=null;binance.onerror=null;try{binance.close(1001,"network recovery");}catch{}}
+    binanceSocketRetryDelay=1000;binanceSocketLastMessageAt=0;
+    clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;
+    clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+    const twelve=twelveDataSocket;twelveDataSocket=null;twelveDataSubscriptionSignature="";
+    if(twelve){twelve.onclose=null;twelve.onerror=null;try{twelve.close(1001,"network recovery");}catch{}}
+    clearTimeout(biQuoteReconnectTimer);biQuoteReconnectTimer=null;
+    const biquote=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;biQuoteSubscribedSymbols.clear();
+    biQuoteRetryDelay=1000;
+    if(biquote){try{biquote.stop().catch(()=>{});}catch{}}
+  }
+  async function recoverMarketConnections(forceRestart=false){
+    if(networkRecoveryBusy||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    const now=Date.now();
+    if(!forceRestart&&now-lastNetworkRecoveryAt<4000)return;
+    networkRecoveryBusy=true;lastNetworkRecoveryAt=now;nativeNetworkOnline=true;
+    clearTimeout(networkRecoveryTimer);networkRecoveryTimer=null;
+    try{
+      if(forceRestart)closeAndResetMarketStreams();
+      await loadMarketCatalogs().catch(()=>{});
+      syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
+      await refreshWatchlistQuotes().catch(()=>{});
+      if(!activeWorkspaceId)await loadChart(true);
+      await checkPriceAlerts().catch(()=>{});
+      setStatus("PİYASA BAĞLANTILARI YENİLENDİ","good");
+    }catch(error){
+      setStatus("BAĞLANTI YENİDEN DENENİYOR","warn");
+      networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(true),2500);
+    }finally{networkRecoveryBusy=false;}
+  }
+  function handleNativeNetworkChange(online){
+    nativeNetworkOnline=!!online;
+    if(!online){
+      setStatus("İNTERNET BAĞLANTISI YOK","warn");
+      setBiQuoteState("İNTERNET BEKLENİYOR",false);
+      return;
+    }
+    clearTimeout(networkRecoveryTimer);
+    networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(true),500);
+  }
+  function handleAppResume(){
+    restoreNativeBackgroundAlarmState();
+    recoverMarketConnections(true);
+    if(!document.hidden)checkPriceAlerts().catch(()=>{});
+  }
   function updateClock() {
     $("clock").textContent=fmtTime();
   }
 
   function init() {
     bindEvents();
-    window.byBoraAlertPermissionChanged=updateAlertPermissionStatus;
+    window.byBoraAlertPermissionChanged=()=>{
+      updateAlertPermissionStatus();
+      syncNativeBackgroundAlerts();
+    };
+    window.byBoraSyncBackgroundAlerts=syncNativeBackgroundAlerts;
+    window.byBoraNetworkChanged=handleNativeNetworkChange;
+    window.byBoraAppResumed=handleAppResume;
     window.handleWatchlistImport=handleWatchlistImport;
+    window.handleWorkspaceImport=handleWorkspaceImport;
     updateWatchlist();
     renderLayouts();
     renderStudyChips();
@@ -3130,7 +3323,8 @@
       },300);
     }
     updateClock();setInterval(updateClock,1000);
-    renderPriceAlerts();renderWorkspaceNav();startPriceAlertPolling();
+    restoreNativeBackgroundAlarmState();
+    renderPriceAlerts();renderWorkspaceNav();syncNativeBackgroundAlerts();startPriceAlertPolling();
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkPriceAlerts().catch(()=>{});});
     updateCandleCountdown();candleCountdownTimer=setInterval(updateCandleCountdown,1000);
     loadMarketCatalogs().catch(()=>{});
@@ -3138,8 +3332,14 @@
     syncBiQuoteSubscriptions();
     biQuoteSnapshotTimer=setInterval(()=>{if(!document.hidden)refreshActiveBiQuoteSnapshot();},BIQUOTE_ACTIVE_SNAPSHOT_MS);
     watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),30000);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();loadChart();refreshWatchlistQuotes();}});
-    window.addEventListener("online",()=>{binanceSocketRetryDelay=1000;syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();});
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)handleAppResume();
+    });
+    window.addEventListener("offline",()=>handleNativeNetworkChange(false));
+    window.addEventListener("online",()=>handleNativeNetworkChange(true));
+    window.byBoraNetworkChanged=handleNativeNetworkChange;
+    window.byBoraAppResumed=handleAppResume;
+    window.byBoraSyncBackgroundAlerts=syncNativeBackgroundAlerts;
     window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);clearInterval(biQuoteSnapshotTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
   }
 
