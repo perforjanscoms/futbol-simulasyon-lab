@@ -84,6 +84,7 @@ public final class PriceAlertMonitorService extends Service {
     private final java.util.concurrent.ConcurrentHashMap<String, Long> streamReceivedAt =
             new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean hasValidatedNetwork = false;
+    private long lastAlertStatePersistAt = 0L;
 
     public static boolean syncAlerts(Context context, String json) {
         SharedPreferences prefs = context.getApplicationContext()
@@ -343,7 +344,7 @@ public final class PriceAlertMonitorService extends Service {
         String symbol = biQuoteSymbol(tick.symbol);
         if (symbol.isEmpty()) return;
         streamReceivedAt.put("FX:" + symbol, System.currentTimeMillis());
-        evaluatePrice(symbol, "forex", price);
+        evaluatePrice(symbol, price);
     }
 
     private void syncBinanceSockets(List<String> spotPairs, List<String> futuresPairs) {
@@ -435,7 +436,11 @@ public final class PriceAlertMonitorService extends Service {
             Long lastStream = key.isEmpty() ? null : streamReceivedAt.get(key);
             if (lastStream != null && System.currentTimeMillis() - lastStream < STREAM_STALE_MS) continue;
             double price = fetchFallbackPrice(alert);
-            if (Double.isFinite(price) && price > 0) evaluatePrice(id, price, alert);
+            if (Double.isFinite(price) && price > 0) {
+                String normalizedKey = type.equals("forex")
+                        ? biQuoteSymbol(pair.isEmpty() ? id : pair) : id;
+                evaluatePrice(normalizedKey, price, alert);
+            }
         }
     }
 
@@ -529,11 +534,18 @@ public final class PriceAlertMonitorService extends Service {
         evaluatePrice(symbolOrId, price, null);
     }
 
+    private void evaluatePrice(String symbolOrId, String marketGroup, double price) {
+        JSONObject hint = new JSONObject();
+        try { hint.put("marketGroup", marketGroup); } catch (Exception ignored) {}
+        evaluatePrice(symbolOrId, price, hint);
+    }
+
     private void evaluatePrice(String symbolOrId, double price, JSONObject hint) {
         if (!Double.isFinite(price) || price <= 0) return;
         synchronized (alertsLock) {
             JSONArray stored = readAlerts();
             boolean changed = false;
+            boolean refreshLastPrice = System.currentTimeMillis() - lastAlertStatePersistAt >= 3000L;
             List<JSONObject> toNotify = new ArrayList<>();
             for (int i = 0; i < stored.length(); i++) {
                 JSONObject alert = stored.optJSONObject(i);
@@ -541,10 +553,13 @@ public final class PriceAlertMonitorService extends Service {
                         || alert.optBoolean("triggered", false)) continue;
                 if (!matchesAlert(alert, symbolOrId, hint)) continue;
                 try {
-                    alert.put("lastPrice", price);
-                    alert.put("lastCheckedAt", System.currentTimeMillis());
-                    alert.remove("lastError");
-                    changed = true;
+                    long checkedAt = System.currentTimeMillis();
+                    if (refreshLastPrice || alert.optDouble("lastPrice", Double.NaN) != price) {
+                        alert.put("lastPrice", price);
+                        alert.put("lastCheckedAt", checkedAt);
+                        alert.remove("lastError");
+                        changed = true;
+                    }
                     double target = alert.optDouble("target", Double.NaN);
                     String direction = alert.optString("direction", "above");
                     boolean hit = direction.equals("above") ? price >= target : price <= target;
@@ -559,7 +574,8 @@ public final class PriceAlertMonitorService extends Service {
                 } catch (Exception ignored) {
                 }
             }
-            if (changed) {
+            if (changed || !toNotify.isEmpty()) {
+                lastAlertStatePersistAt = System.currentTimeMillis();
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                         .putString(ALERTS_KEY, stored.toString()).apply();
             }
