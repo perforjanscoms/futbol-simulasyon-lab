@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
@@ -71,6 +72,7 @@ public final class PriceAlertMonitorService extends Service {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Object alertsLock = new Object();
     private ScheduledExecutorService worker;
+    private PowerManager.WakeLock cpuWakeLock;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
     private OkHttpClient httpClient;
@@ -146,6 +148,15 @@ public final class PriceAlertMonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannels();
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        if (powerManager != null) {
+            cpuWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                    "BYBORA:PriceAlertMonitor");
+            cpuWakeLock.setReferenceCounted(false);
+            try { cpuWakeLock.acquire(); } catch (Exception exception) {
+                Log.w(TAG, "Could not acquire alert monitor wake lock", exception);
+            }
+        }
         httpClient = new OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(8, TimeUnit.SECONDS)
@@ -739,6 +750,10 @@ public final class PriceAlertMonitorService extends Service {
             httpClient.connectionPool().evictAll();
         }
         if (worker != null) worker.shutdownNow();
+        if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
+            try { cpuWakeLock.release(); } catch (Exception ignored) {}
+        }
+        cpuWakeLock = null;
         super.onDestroy();
     }
 
