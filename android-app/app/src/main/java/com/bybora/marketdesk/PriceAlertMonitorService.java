@@ -554,7 +554,7 @@ public final class PriceAlertMonitorService extends Service {
                 if (!matchesAlert(alert, symbolOrId, hint)) continue;
                 try {
                     long checkedAt = System.currentTimeMillis();
-                    if (refreshLastPrice || alert.optDouble("lastPrice", Double.NaN) != price) {
+                    if (refreshLastPrice) {
                         alert.put("lastPrice", price);
                         alert.put("lastCheckedAt", checkedAt);
                         alert.remove("lastError");
