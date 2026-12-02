@@ -386,7 +386,7 @@ public final class PriceAlertMonitorService extends Service {
         List<String> streams = new ArrayList<>();
         for (String pair : pairs) streams.add(pair + "@trade");
         Request request = new Request.Builder()
-                .url(endpoint + String.join("/", streams))
+                .url(endpoint + joinWithSeparator(streams, "/"))
                 .header("User-Agent", "BYBORA-Market-Desk/2.3")
                 .build();
         return httpClient.newWebSocket(request, new WebSocketListener() {
@@ -723,9 +723,13 @@ public final class PriceAlertMonitorService extends Service {
     private static String joinSorted(Set<String> values) {
         List<String> sorted = new ArrayList<>(values);
         java.util.Collections.sort(sorted);
+        return joinWithSeparator(sorted, ",");
+    }
+
+    private static String joinWithSeparator(List<String> values, String separator) {
         StringBuilder joined = new StringBuilder();
-        for (String value : sorted) {
-            if (joined.length() > 0) joined.append(',');
+        for (String value : values) {
+            if (joined.length() > 0) joined.append(separator);
             joined.append(value);
         }
         return joined.toString();
