@@ -723,7 +723,12 @@ public final class PriceAlertMonitorService extends Service {
     private static String joinSorted(Set<String> values) {
         List<String> sorted = new ArrayList<>(values);
         java.util.Collections.sort(sorted);
-        return String.join(",", sorted);
+        StringBuilder joined = new StringBuilder();
+        for (String value : sorted) {
+            if (joined.length() > 0) joined.append(',');
+            joined.append(value);
+        }
+        return joined.toString();
     }
 
     private void closeSocket(WebSocket socket) {
