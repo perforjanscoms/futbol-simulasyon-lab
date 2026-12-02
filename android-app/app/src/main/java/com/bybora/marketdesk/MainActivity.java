@@ -326,6 +326,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean isBackgroundPriceAlertMonitorRunning() {
+            return PriceAlertMonitorService.monitorRunning;
+        }
+
+        @JavascriptInterface
         public void saveWorkspaceFile(String json) {
             runOnUiThread(() -> beginSaveWorkspaceFile(json));
         }
