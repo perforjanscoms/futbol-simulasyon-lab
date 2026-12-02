@@ -68,6 +68,7 @@ public final class PriceAlertMonitorService extends Service {
     private static final long FALLBACK_POLL_SECONDS = 15L;
     private static final long STREAM_STALE_MS = 25000L;
     private static final String BIQUOTE_HUB = "https://biquote.io/hubs/tick";
+    public static volatile boolean monitorRunning = false;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Object alertsLock = new Object();
@@ -173,6 +174,7 @@ public final class PriceAlertMonitorService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(SERVICE_NOTIFICATION_ID, buildServiceNotification("Etkin alarmlar izleniyor"));
+        monitorRunning = true;
         if (!hasActiveAlerts(this)) {
             stopSelf(startId);
             return START_NOT_STICKY;
@@ -738,6 +740,7 @@ public final class PriceAlertMonitorService extends Service {
 
     @Override
     public void onDestroy() {
+        monitorRunning = false;
         if (networkCallback != null && connectivityManager != null) {
             try { connectivityManager.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) {}
             networkCallback = null;
