@@ -2638,14 +2638,13 @@
     if(activeQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
     const item=instrument();
     if(!item||isBinanceSpotInstrument(item))return;
-    if(item.type==="forex"&&biQuoteConnected)return;
-    if(item.marketGroup==="usa"&&twelveDataSocket?.readyState===window.WebSocket.OPEN)return;
     if(item.type==="forex"){
       const fast=biQuoteLiveQuotes.get(item.id);
-      if(fast&&Date.now()-fast.receivedAt<5000)return;
+      if(biQuoteConnected&&fast&&Date.now()-fast.receivedAt<5000)return;
       const twelve=twelveDataLiveQuotes.get(item.id);
       if(twelve&&Date.now()-twelve.receivedAt<5000)return;
     }
+    if(item.marketGroup==="usa"&&twelveDataSocket?.readyState===window.WebSocket.OPEN)return;
     activeQuoteBusy=true;
     const requestedSymbol=item.id;
     try{
