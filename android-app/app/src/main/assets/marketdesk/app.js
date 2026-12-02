@@ -223,7 +223,7 @@
   }
   let overlayParams=loadOverlayParams();
 
-    let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null;
+    let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null,activeQuoteTimer=null,activeQuoteBusy=false;
   const twelveDataLiveQuotes=new Map();
   const twelveDataBaseQuotes=new Map();
   let twelveDataSocket=null,twelveDataReconnectTimer=null,twelveDataHeartbeatTimer=null;
@@ -2634,7 +2634,34 @@
 
   
 
-    async function renderSearchResults(query){
+  async function refreshActiveQuote(){
+    if(activeQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    const item=instrument();
+    if(!item||isBinanceSpotInstrument(item))return;
+    if(item.type==="forex"&&biQuoteConnected)return;
+    if(item.marketGroup==="usa"&&twelveDataSocket?.readyState===window.WebSocket.OPEN)return;
+    if(item.type==="forex"){
+      const fast=biQuoteLiveQuotes.get(item.id);
+      if(fast&&Date.now()-fast.receivedAt<5000)return;
+      const twelve=twelveDataLiveQuotes.get(item.id);
+      if(twelve&&Date.now()-twelve.receivedAt<5000)return;
+    }
+    activeQuoteBusy=true;
+    const requestedSymbol=item.id;
+    try{
+      const quote=await fetchQuote(requestedSymbol);
+      if(!quote||activeSymbol!==requestedSymbol)return;
+      if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+      renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
+      $("chartSource").textContent=marketProviderLabel(item);
+      $("lastUpdate").textContent="Son fiyat kontrolü "+fmtTime();
+      const price=Number(quote.lastPrice??quote.price??quote.close);
+      if(Number.isFinite(price)&&price>0)updateExternalLiveBar(item,price,Math.floor(Date.now()/1000));
+    }catch{}
+    finally{activeQuoteBusy=false;}
+  }
+
+  async function renderSearchResults(query){
     const host=$("searchResults");host.innerHTML="";
     const q=String(query||"").toLocaleLowerCase("tr-TR").trim();if(!q){host.hidden=true;return;}
     const requestId=++searchRequestId;
@@ -3350,7 +3377,8 @@
     refreshWatchlistQuotes().catch(()=>{});
     syncBiQuoteSubscriptions();
     biQuoteSnapshotTimer=setInterval(()=>{if(!document.hidden)refreshActiveBiQuoteSnapshot();},BIQUOTE_ACTIVE_SNAPSHOT_MS);
-    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),30000);
+    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),15000);
+    activeQuoteTimer=setInterval(()=>refreshActiveQuote().catch(()=>{}),5000);
     document.addEventListener("visibilitychange",()=>{
       if(!document.hidden)handleAppResume();
     });
@@ -3359,7 +3387,7 @@
     window.byBoraNetworkChanged=handleNativeNetworkChange;
     window.byBoraAppResumed=handleAppResume;
     window.byBoraSyncBackgroundAlerts=syncNativeBackgroundAlerts;
-    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);clearInterval(biQuoteSnapshotTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
+    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);clearInterval(biQuoteSnapshotTimer);clearInterval(activeQuoteTimer);clearInterval(watchQuoteTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
   }
 
   document.addEventListener("DOMContentLoaded",init);
