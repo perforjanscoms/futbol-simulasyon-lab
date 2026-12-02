@@ -3149,7 +3149,9 @@
         try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}
         renderPriceAlerts();
       }
-      nativeBackgroundMonitoringActive=stored.some(a=>a.active&&!a.triggered);
+      const hasActive=stored.some(a=>a.active&&!a.triggered);
+      const isRunning=window.ByboraNative?.isBackgroundPriceAlertMonitorRunning?.();
+      nativeBackgroundMonitoringActive=hasActive&&isRunning!==false;
     }catch{}
   }
   function savePriceAlerts(){
@@ -3291,6 +3293,7 @@
   }
   function handleAppResume(){
     restoreNativeBackgroundAlarmState();
+    syncNativeBackgroundAlerts();
     recoverMarketConnections(true);
     if(!document.hidden)checkPriceAlerts().catch(()=>{});
   }
