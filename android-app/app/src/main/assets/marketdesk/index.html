@@ -68,8 +68,15 @@
         <div class="watchlist-tools">
           <button id="toggleWatchOrderControls" class="watch-order-toggle" type="button" aria-expanded="false" aria-pressed="false">Taşıma düğmelerini göster</button>
           <div class="watchlist-backup-buttons">
-            <button id="importWatchlist" type="button">İçe aktar</button>
-            <button id="exportWatchlist" type="button">Dışa aktar</button>
+            <button id="importWatchlist" type="button">İzleme listesini içe aktar</button>
+            <button id="exportWatchlist" type="button">İzleme listesini dışa aktar</button>
+          </div>
+        </div>
+        <div class="workspace-backup-tools">
+          <span>ÇALIŞMA ALANLARI</span>
+          <div>
+            <button id="importWorkspaces" type="button">İçe aktar</button>
+            <button id="exportWorkspaces" type="button">Dışa aktar</button>
           </div>
         </div>
 
@@ -348,7 +355,7 @@
           <div><strong>Android bildirimleri</strong><small id="alertPermissionStatus">İzin durumu kontrol ediliyor…</small></div>
           <button class="secondary-button" id="enableAlertNotifications">Bildirimleri aç</button>
         </div>
-        <p class="alert-note">Uygulama açıkken fiyatlar 15 saniyede bir kontrol edilir; her sembol için 3 deneme yapılır. Tetiklenme tarihi ve saati Türkiye saatiyle kaydedilir. Uygulama kapalıyken veya sağlayıcı fiyat verisi vermezken alarm garantisi yoktur.</p>
+        <p class="alert-note">Etkin alarmlar Android arka plan hizmetinde izlenir. Forex ve Binance fiyatları canlı tick akışıyla, diğer piyasa kaynakları yaklaşık 15 saniyelik yedek kontrollerle takip edilir. Alarm tetiklenince sesli ve titreşimli bildirim gönderilir. Bunun için bildirim izni ve açık internet bağlantısı gerekir; arka plan izleme pil tüketir. Telefonun uygulamayı zorla durdurması veya ağ/veri sağlayıcı kesintileri alarmı geciktirebilir.</p>
         <div class="alert-list-heading"><strong>Kurulu alarmlar</strong><span id="alertCountSummary">—</span></div>
         <div class="price-alert-list" id="priceAlertList"></div>
       </section>
