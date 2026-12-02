@@ -24,6 +24,7 @@
   const ALERTS_KEY = "bybora_price_alerts_v1";
   const WATCH_KEY = "bybora_watchlist_v3";
   const WATCH_ORDER_KEY = "bybora_watchlist_order_controls_v1";
+  const WATCH_QUOTE_CACHE_KEY = "bybora_watch_quotes_v1";
   const WORKSPACES_KEY = "bybora_chart_workspaces_v1";
   const LAYOUT_KEY = "bybora_layouts_v3";
   const TROY_OUNCE_GRAMS = 31.1034768;
@@ -270,6 +271,8 @@
   let symbolSearchTimer = null;
   let searchRequestId = 0;
   const binanceLiveQuotes = new Map();
+  const watchQuoteCache = new Map();
+  let watchQuoteCacheSaveTimer = null;
   let binanceMarketSocket = null;
   let binanceWantedStreams = new Set();
   let binanceActiveStreams = new Set();
@@ -1288,15 +1291,60 @@
     const upper=String(pair||"").toUpperCase();
     return symbols.find(item=>isBinanceSpotInstrument(item)&&String(item.pair||"").toUpperCase()===upper)||null;
   }
-  function updateWatchlistQuoteRow(item,quote){
+  function loadWatchQuoteCache(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(WATCH_QUOTE_CACHE_KEY)||"{}");
+      Object.entries(saved).slice(-250).forEach(([id,quote])=>{
+        const value=Number(quote?.lastPrice);
+        if(!id||!Number.isFinite(value)||value<=0)return;
+        const change=quote.priceChangePercent==null?null:Number(quote.priceChangePercent);
+        watchQuoteCache.set(id,{
+          lastPrice:String(value),
+          priceChangePercent:Number.isFinite(change)?change:null,
+          updatedAt:Number(quote.updatedAt)||0
+        });
+      });
+    }catch{}
+  }
+  function persistWatchQuoteCache(){
+    if(watchQuoteCacheSaveTimer)return;
+    watchQuoteCacheSaveTimer=setTimeout(()=>{
+      watchQuoteCacheSaveTimer=null;
+      try{
+        const entries=[...watchQuoteCache.entries()].slice(-250);
+        localStorage.setItem(WATCH_QUOTE_CACHE_KEY,JSON.stringify(Object.fromEntries(entries)));
+      }catch{}
+    },500);
+  }
+  function paintWatchlistQuoteRow(item,quote){
     const row=Array.from($("watchlist").querySelectorAll(".watch-row")).find(el=>el.dataset.symbol===item.id);
     if(!row||!quote)return;
+    const value=Number(quote.lastPrice);
+    if(Number.isFinite(value)&&value>0){
+      row.querySelector("[data-quote-price]").textContent=fmtPrice(value,item.decimals);
+    }
+    const change=quote.priceChangePercent==null?NaN:Number(quote.priceChangePercent);
+    if(Number.isFinite(change)){
+      const label=row.querySelector("[data-quote-change]");
+      label.textContent=(change>=0?"+":"")+change.toFixed(2)+"%";
+      label.className=change>0?"up":change<0?"down":"";
+    }
+  }
+  function updateWatchlistQuoteRow(item,quote){
+    if(!item||!quote)return;
     const value=Number(quote.lastPrice??quote.price??quote.close);
-    const change=Number(quote.priceChangePercent??quote.changePercent??0);
-    row.querySelector("[data-quote-price]").textContent=Number.isFinite(value)?fmtPrice(value,item.decimals):"—";
-    const label=row.querySelector("[data-quote-change]");
-    label.textContent=Number.isFinite(change)?(change>=0?"+":"")+change.toFixed(2)+"%":"—";
-    label.className=change>0?"up":change<0?"down":"";
+    const old=watchQuoteCache.get(item.id)||{};
+    if(Number.isFinite(value)&&value>0){
+      const rawChange=quote.priceChangePercent??quote.changePercent;
+      const change=rawChange==null?old.priceChangePercent:Number(rawChange);
+      watchQuoteCache.set(item.id,{
+        lastPrice:String(value),
+        priceChangePercent:Number.isFinite(Number(change))?Number(change):null,
+        updatedAt:Date.now()
+      });
+      persistWatchQuoteCache();
+    }
+    paintWatchlistQuoteRow(item,watchQuoteCache.get(item.id)||old);
   }
   function processBinanceTicker(data){
     if(!data?.s||data.e!=="24hrTicker")return;
@@ -2380,7 +2428,7 @@
         }
       }catch{}
     }
-    workspaceLoadBusy=true;$("workspaceChartStatus").textContent="VERİ YÜKLENİYOR";
+    workspaceLoadBusy=true;$("workspaceChartStatus").textContent="";
     try{
       ensureWorkspaceChart();
       const item=instrument(workspace.symbol);if(!item)throw new Error("Bu çalışma alanının sembolü bulunamadı.");
@@ -2599,7 +2647,9 @@
       controls[0].disabled=visibleIndex===0;controls[1].disabled=visibleIndex===visible.length-1;
       row.addEventListener("click",e=>{if(e.target.closest(".watch-order-controls"))return;selectSymbol(item.id);});
       row.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest(".watch-order-controls")){e.preventDefault();selectSymbol(item.id);}});
-      controls.forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();moveWatchlistItem(item.id,Number(btn.dataset.move));}));host.appendChild(row);
+      controls.forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();moveWatchlistItem(item.id,Number(btn.dataset.move));}));
+      host.appendChild(row);
+      const cachedQuote=watchQuoteCache.get(item.id);if(cachedQuote)paintWatchlistQuoteRow(item,cachedQuote);
     });
     if(!visible.length){const empty=document.createElement("div");empty.className="subtle-copy";empty.textContent="Bu kategoride izleme sembolü yok.";host.appendChild(empty);}
     refreshWatchlistQuotes();renderWorkspaceNav();renderWatchOrderToggle();syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
@@ -2760,8 +2810,8 @@
       $("chartOverlay").hidden=true;
       setStatus(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · BAĞLANIYOR",binanceMarketSocket?.readyState===window.WebSocket.OPEN?"good":"warn");
     }else{
-      setMessage("Piyasa verisi getiriliyor",item.type==="bist"?"BIST mum verisi doğrulanıyor.":"Seçili sembol için mumlar yükleniyor.");
-      setStatus("VERİ YÜKLENİYOR","warn");
+      hideMessage();
+      setStatus("","warn");
     }
     $("chartSource").textContent=marketProviderLabel(item);
     $("chartTicker").textContent=item.ticker;
@@ -3332,6 +3382,7 @@
 
   function init() {
     bindEvents();
+    loadWatchQuoteCache();
     window.byBoraAlertPermissionChanged=()=>{
       updateAlertPermissionStatus();
       syncNativeBackgroundAlerts();
@@ -3362,7 +3413,7 @@
     renderInstrumentHeader(item,null,null);
     if (window.LightweightCharts) loadChart();
     else {
-      setStatus("GRAFİK MOTORU YÜKLENİYOR","warn");
+      setStatus("","warn");
       let tries=0;
       const timer=setInterval(()=>{
         tries++;
