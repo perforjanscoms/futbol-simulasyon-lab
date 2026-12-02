@@ -1358,20 +1358,30 @@
     if(!Number.isFinite(time))return;
     const bar={time,open:Number(k.o),high:Number(k.h),low:Number(k.l),close:Number(k.c),volume:Number(k.v)||0};
     if(![bar.open,bar.high,bar.low,bar.close].every(Number.isFinite))return;
-    const previous=bars[bars.length-1];
-    const logical=chart?.timeScale().getVisibleLogicalRange();
-    const follow=!logical||logical.to>=bars.length-5;
+    const previous=bars[bars.length-1],timeScale=chart?.timeScale();
+    const visibleRange=timeScale?.getVisibleLogicalRange();
+    const oldLength=bars.length,oldLastIndex=oldLength-1;
     if(previous&&time<previous.time)return;
+    let newBar=false,trimmed=false;
     if(previous&&time===previous.time)bars[bars.length-1]=bar;
     else{
-      bars.push(bar);
-      if(bars.length>2000)bars.shift();
+      bars.push(bar);newBar=true;
+      if(bars.length>2000){bars.shift();trimmed=true;}
     }
     if(chartType==="candles"&&candleSeries)candleSeries.update({time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
     else if(lineSeries)lineSeries.update({time,value:bar.close});
     if(volumeSeries)volumeSeries.update({time,value:bar.volume,color:bar.close>=bar.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"});
     updateLiveOverlayAndStudies();
-    if(follow&&time>Number(previous?.time||0))chart?.timeScale().scrollToRealTime();
+    if(newBar&&visibleRange&&timeScale){
+      const wasFollowing=visibleRange.to>=oldLastIndex-4.5;
+      const shift=trimmed?-1:(wasFollowing?1:0);
+      try{
+        timeScale.setVisibleLogicalRange({
+          from:Math.max(0,visibleRange.from+shift),
+          to:Math.max(1,visibleRange.to+shift)
+        });
+      }catch{}
+    }
     const quote=binanceLiveQuotes.get(String(data.s).toUpperCase());
     if(quote)renderInstrumentHeader(active,quote,bar);
   }
@@ -2712,6 +2722,7 @@
       return;
     }
     const item=instrument();
+    const previousBarsLength=bars.length;
     const savedRange = preserveView && chart ? chart.timeScale().getVisibleLogicalRange() : readSavedRange();
     if (!item) return;
     if (!createChartIfNeeded()) {
@@ -2743,13 +2754,18 @@
       restoreDrawingLines();renderDrawingList();
       const rangeToRestore = savedRange || (!preserveView ? readSavedRange() : null);
       if (rangeToRestore) {
-        // Older saved views include the former seven-bar right offset. Shift
-        // that unused tail out of the viewport while preserving candle spacing.
+        const delta=preserveView&&previousBarsLength>0?bars.length-previousBarsLength:0;
+        const wasFollowing=preserveView&&previousBarsLength>0&&rangeToRestore.to>=previousBarsLength-5;
+        const shiftedRange=delta>0&&wasFollowing
+          ?{from:rangeToRestore.from+delta,to:rangeToRestore.to+delta}
+          :rangeToRestore;
+        // Keep the same visible candles on refresh. Only move the window when
+        // the user was already following the newest candles and new bars arrived.
         const lastCandleIndex=bars.length-1;
-        const trailingEmptySpace=Math.max(0,rangeToRestore.to-lastCandleIndex);
+        const trailingEmptySpace=Math.max(0,shiftedRange.to-lastCandleIndex);
         const normalizedRange=trailingEmptySpace>0
-          ? {from:rangeToRestore.from-trailingEmptySpace,to:lastCandleIndex}
-          : rangeToRestore;
+          ? {from:shiftedRange.from-trailingEmptySpace,to:lastCandleIndex}
+          : shiftedRange;
         try { chart.timeScale().setVisibleLogicalRange(normalizedRange); }
         catch { chart.timeScale().fitContent(); }
       } else {
