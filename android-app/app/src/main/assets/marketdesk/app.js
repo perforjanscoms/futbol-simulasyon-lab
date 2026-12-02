@@ -3299,7 +3299,8 @@
       await loadMarketCatalogs().catch(()=>{});
       syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
       await refreshWatchlistQuotes().catch(()=>{});
-      if(!activeWorkspaceId)await loadChart(true);
+      if(activeWorkspaceId)await loadWorkspaceChart();
+      else await loadChart(true);
       await checkPriceAlerts().catch(()=>{});
       setStatus("PİYASA BAĞLANTILARI YENİLENDİ","good");
     }catch(error){
@@ -3308,6 +3309,7 @@
     }finally{networkRecoveryBusy=false;}
   }
   function handleNativeNetworkChange(online){
+    const previousState=nativeNetworkOnline;
     nativeNetworkOnline=!!online;
     if(!online){
       setStatus("İNTERNET BAĞLANTISI YOK","warn");
@@ -3315,7 +3317,8 @@
       return;
     }
     clearTimeout(networkRecoveryTimer);
-    networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(true),500);
+    const restored=previousState!==true;
+    networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(restored),500);
   }
   function handleAppResume(){
     restoreNativeBackgroundAlarmState();
