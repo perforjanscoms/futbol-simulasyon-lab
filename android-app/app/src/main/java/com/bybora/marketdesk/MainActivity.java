@@ -207,6 +207,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         dispatchCurrentNetworkState();
+        dispatchAppResumed();
     }
 
     @Override
@@ -270,6 +271,16 @@ public final class MainActivity extends Activity {
             if (webView != current) return;
             current.evaluateJavascript(
                     "window.byBoraNetworkChanged && window.byBoraNetworkChanged(" + online + ")", null);
+        });
+    }
+
+    private void dispatchAppResumed() {
+        WebView current = webView;
+        if (current == null) return;
+        current.post(() -> {
+            if (webView != current) return;
+            current.evaluateJavascript(
+                    "window.byBoraAppResumed && window.byBoraAppResumed()", null);
         });
     }
 
