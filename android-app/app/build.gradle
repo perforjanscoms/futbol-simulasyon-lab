@@ -10,14 +10,24 @@ android {
         applicationId 'com.bybora.marketdesk'
         minSdk 24
         targetSdk 34
-        versionCode 26
-        versionName '2.2.0'
+        versionCode 32
+        versionName '2.3.5'
+    }
+
+    signingConfigs {
+        fastDebug {
+            storeFile file("${System.getenv('HOME') ?: System.getProperty('user.home')}/.android/debug.keystore")
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix ''
-            versionNameSuffix '-debug'
+            signingConfig signingConfigs.fastDebug
+            applicationIdSuffix '.fastdesk2'
+            versionNameSuffix '-fast'
         }
         release {
             minifyEnabled false
@@ -33,4 +43,6 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.18.0'
+    implementation 'com.microsoft.signalr:signalr:8.0.34'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }
