@@ -39,6 +39,20 @@ jobs:
           path: ~/.android/debug.keystore
           key: bybora-marketdesk-debug-keystore-v1
 
+      - name: Create stable debug signing key when cache is empty
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -s "$HOME/.android/debug.keystore"
+
       - name: Install Android 36 platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 
@@ -77,5 +91,5 @@ jobs:
           gh release create "$TAG" BYBORA-Market-Desk-Trend-Fix-Preview.apk \
             --target "$PR_HEAD_SHA" \
             --title "BYBORA Market Desk · Trend Fix PR Preview ${GITHUB_RUN_NUMBER}" \
-            --notes "Test APK for workspace trend-line timeframe alignment. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
+            --notes "Performance update for faster chart timeframe switching and watchlist quote rendering. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
             --prerelease
