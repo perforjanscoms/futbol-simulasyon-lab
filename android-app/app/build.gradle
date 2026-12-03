@@ -10,14 +10,14 @@ android {
         applicationId 'com.bybora.marketdesk'
         minSdk 24
         targetSdk 34
-        versionCode 27
-        versionName '2.3.0'
+        versionCode 28
+        versionName '2.3.1'
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix '.drawingtest'
-            versionNameSuffix '-drawing-test'
+            applicationIdSuffix '.fastdesk'
+            versionNameSuffix '-fast'
         }
         release {
             minifyEnabled false
