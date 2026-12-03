@@ -267,7 +267,9 @@
   let lastNetworkRecoveryAt=0;
   let nativeAlertRestoreTimer=null;
   let isLoading = false;
-  let pendingReload = false;
+  let chartRequestId = 0;
+  const marketDataCache = new Map();
+  const CHART_DATA_CACHE_TTL_MS = 90 * 1000;
   let symbolSearchTimer = null;
   let searchRequestId = 0;
   const binanceLiveQuotes = new Map();
@@ -633,7 +635,7 @@
     const url = new URL(BINANCE + "/klines");
     url.searchParams.set("symbol", pair);
     url.searchParams.set("interval", mapBinanceInterval(interval));
-    url.searchParams.set("limit", "1000");
+    url.searchParams.set("limit", "500");
     const response = await fetch(url.toString(), {cache:"no-store"});
     if (!response.ok) throw new Error("Binance mum verisi alınamadı (" + response.status + ").");
     const raw = await response.json();
@@ -646,7 +648,7 @@
   }
 
   async function fetchBinanceFuturesBars(pair,interval){
-    const url=new URL(BINANCE_FUTURES+"/fapi/v1/klines");url.searchParams.set("symbol",pair);url.searchParams.set("interval",mapBinanceInterval(interval));url.searchParams.set("limit","1000");
+    const url=new URL(BINANCE_FUTURES+"/fapi/v1/klines");url.searchParams.set("symbol",pair);url.searchParams.set("interval",mapBinanceInterval(interval));url.searchParams.set("limit","500");
     const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("Binance vadeli mum verisi alınamadı ("+response.status+").");
     const raw=await response.json();if(!Array.isArray(raw)||!raw.length)throw new Error(pair+" vadeli kontratı için mum bulunamadı.");
     return raw.map(row=>({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0}));
@@ -804,7 +806,10 @@
       const r=await fetchYahooBars(item.pair,interval);
       return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:item.type==="forex"?"Forex · Yahoo Finance referans verisi":"Emtia vadeli kontratı · Yahoo Finance referans verisi"};
     }
-    const quotePromise=fetchQuote(item.id).catch(()=>null);
+    const liveSpotQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):null;
+    const quotePromise=isBinanceSpotInstrument(item)&&liveSpotQuote
+      ?Promise.resolve(liveSpotQuote)
+      :fetchQuote(item.id).catch(()=>null);
     if(item.provider==="binanceFutures"){
       const [history,quote]=await Promise.all([fetchBinanceFuturesBars(item.pair,interval),quotePromise]);
       return {bars:history,quote,source:"Binance USDⓈ-M Perpetual",delay:"Kripto vadeli · gerçek zamanlı"};
@@ -2655,34 +2660,46 @@
     refreshWatchlistQuotes();renderWorkspaceNav();renderWatchOrderToggle();syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
   }
   async function refreshWatchlistQuotes(){
-    if(watchQuoteBusy)return;watchQuoteBusy=true;
+    if(watchQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    watchQuoteBusy=true;
     try{
       const items=watchlist.map(id=>instrument(id)).filter(Boolean);
-      for(let i=0;i<items.length;i+=5){
-        const quotes=await Promise.all(items.slice(i,i+5).map(async item=>{
+      let cursor=0;
+      const worker=async()=>{
+        while(cursor<items.length){
+          const item=items[cursor++];
+          let quote=null;
           if(item.type==="forex"){
             const fast=biQuoteLiveQuotes.get(item.id);
-            if(fast&&Date.now()-fast.receivedAt<30000)return {item,quote:fast};
+            if(fast&&Date.now()-fast.receivedAt<8000)quote=fast;
           }
-          if(isBinanceSpotInstrument(item)){
+          if(!quote&&isBinanceSpotInstrument(item)){
             const live=binanceLiveQuotes.get(String(item.pair).toUpperCase());
-            if(live&&Date.now()-live.receivedAt<15000)return {item,quote:live};
+            if(live&&Date.now()-live.receivedAt<8000)quote=live;
           }
-          if(item.twelveDataSymbol){
+          if(!quote&&item.twelveDataSymbol){
             const live=twelveDataLiveQuotes.get(item.id);
-            if(live&&Date.now()-live.receivedAt<15000)return {item,quote:live};
+            if(live&&Date.now()-live.receivedAt<8000)quote=live;
           }
-          return {item,quote:await fetchQuote(item.id).catch(()=>null)};
-        }));
-        for(const result of quotes)if(result.quote){
-          if(result.item.type==="stock"||result.item.type==="index"||result.item.type==="forex")twelveDataBaseQuotes.set(result.item.id,result.quote);
-          updateWatchlistQuoteRow(result.item,result.quote);
+          if(quote){
+            if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+            updateWatchlistQuoteRow(item,quote);
+            continue;
+          }
+          const cached=watchQuoteCache.get(item.id);
+          if(cached&&Date.now()-Number(cached.updatedAt||0)<10000){
+            paintWatchlistQuoteRow(item,cached);
+            continue;
+          }
+          try{quote=await fetchQuote(item.id);}catch{quote=null;}
+          if(!quote)continue;
+          if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+          updateWatchlistQuoteRow(item,quote);
         }
-      }
+      };
+      await Promise.all(Array.from({length:Math.min(8,items.length)},()=>worker()));
     }finally{watchQuoteBusy=false;}
   }
-
-  
 
   async function refreshActiveQuote(){
     if(activeQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
@@ -2793,11 +2810,10 @@
   }
 
   async function loadChart(preserveView = false) {
-    if (isLoading) {
-      pendingReload = true;
-      return;
-    }
-    const item=instrument();
+    const requestId=++chartRequestId;
+    const requestedSymbol=activeSymbol;
+    const requestedInterval=activeInterval;
+    const item=instrument(requestedSymbol);
     const previousBarsLength=bars.length;
     const savedRange = preserveView && chart ? chart.timeScale().getVisibleLogicalRange() : readSavedRange();
     if (!item) return;
@@ -2816,7 +2832,18 @@
     $("chartSource").textContent=marketProviderLabel(item);
     $("chartTicker").textContent=item.ticker;
     try {
-      const result=await getMarketData(item,activeInterval);
+      const cacheKey=requestedSymbol+"|"+requestedInterval;
+      const cachedEntry=marketDataCache.get(cacheKey);
+      let result;
+      if(cachedEntry&&Date.now()-cachedEntry.savedAt<CHART_DATA_CACHE_TTL_MS){
+        result=cachedEntry.result;
+      }else{
+        result=await getMarketData(item,requestedInterval);
+        if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
+        marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
+        if(marketDataCache.size>30)marketDataCache.delete(marketDataCache.keys().next().value);
+      }
+      if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
       bars=result.bars;
       if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,result.quote);
       if (!bars.length) throw new Error("Seçili sembol ve zaman aralığı için mum verisi bulunamadı.");
@@ -2863,6 +2890,7 @@
       updateWatchlist();
       scheduleRefresh();
     } catch(error) {
+      if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
       const keyMissing=error.code==="BIST_API_KEY_REQUIRED";
       if (keyMissing) {
         setMessage("BIST veri bağlantısı gerekli","PETKM ve BIST endeksleri için uygulama içinde kendi mum motorumuzu kullanıyoruz. Lisanslı 15 dk gecikmeli istfin API anahtarını ekle; Investing ve TradingView sayfasına yönlendirme yapılmaz.",true);
@@ -2874,11 +2902,7 @@
       $("chartSource").textContent=item.provider==="yahoo"?"Yahoo Finance · bağlantı hatası":item.provider?.startsWith("okx")?"OKX · bağlantı hatası":"Binance · bağlantı hatası";
       $("dataDelay").textContent="Veri doğrulanamadı";
     } finally {
-      isLoading=false;
-      if (pendingReload) {
-        pendingReload=false;
-        setTimeout(() => loadChart(true), 0);
-      }
+      if(requestId===chartRequestId)isLoading=false;
     }
   }
 
@@ -3430,7 +3454,7 @@
     refreshWatchlistQuotes().catch(()=>{});
     syncBiQuoteSubscriptions();
     biQuoteSnapshotTimer=setInterval(()=>{if(!document.hidden)refreshActiveBiQuoteSnapshot();},BIQUOTE_ACTIVE_SNAPSHOT_MS);
-    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),15000);
+    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),7000);
     activeQuoteTimer=setInterval(()=>refreshActiveQuote().catch(()=>{}),5000);
     document.addEventListener("visibilitychange",()=>{
       if(!document.hidden)handleAppResume();
