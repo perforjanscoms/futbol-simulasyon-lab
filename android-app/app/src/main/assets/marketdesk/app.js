@@ -38,6 +38,7 @@
     {id:"BINANCE:DOGEUSDT", ticker:"DOGEUSDT", name:"Dogecoin / Tether", exchange:"BINANCE", type:"crypto", pair:"DOGEUSDT", currency:"USDT", decimals:5},
     {id:"GOLD:GRAM_TRY", ticker:"GRAM ALTIN", name:"Gram Altın · PAXG/TRY referansı", exchange:"BINANCE", type:"gold", pair:"PAXGTRY", currency:"TRY", decimals:2},
     {id:"BIST:PETKM", ticker:"PETKM", name:"Petkim Petrokimya Holding", exchange:"BIST", type:"bist", pair:"PETKM", currency:"TRY", decimals:2},
+    {id:"BIST:TRALT", ticker:"TRALT", name:"Türk Altın İşletmeleri", exchange:"BIST", type:"bist", pair:"TRALT", currency:"TRY", decimals:2},
     {id:"BIST:XU100", ticker:"XU100", name:"BIST 100", exchange:"BIST", type:"bist", pair:"XU100", currency:"TRY", decimals:2},
     {id:"BIST:XU030", ticker:"XU030", name:"BIST 30", exchange:"BIST", type:"bist", pair:"XU030", currency:"TRY", decimals:2},
     {id:"BIST:THYAO", ticker:"THYAO", name:"Türk Hava Yolları", exchange:"BIST", type:"bist", pair:"THYAO", currency:"TRY", decimals:2},
@@ -175,6 +176,38 @@
     {id:"YAHOO:DBK.DE",ticker:"DBK",name:"Deutsche Bank",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DBK.DE",currency:"EUR",decimals:2,marketGroup:"germany"}
   ];
   symbols.push(...globalStockSymbols);
+
+  // Expanded starter watchlist for the separate fastdesk2 app installation.
+  // Existing user-curated lists are preserved; only the old five-item starter list migrates.
+  const LEGACY_STARTER_WATCHLIST = [
+    "BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"
+  ];
+  const DEFAULT_WATCHLIST = [
+    "BINANCE:BTCUSDT",
+    "BINANCE:ETHUSDT",
+    "BINANCE:MITOUSDT",
+    "BINANCE-FUTURES:AKEUSDT",
+    "GOLD:GRAM_TRY",
+    "BIST:PETKM",
+    "BIST:TRALT",
+    "BIST:XU100",
+    "BIST:XU030",
+    "YAHOO:USDTRY=X",
+    "YAHOO:EURTRY=X",
+    "YAHOO:EURUSD=X",
+    "YAHOO:BZ=F",
+    "YAHOO:BZF27.NYM",
+    "YAHOO:SI=F",
+    "YAHOO:HG=F",
+    "YAHOO:^IXIC",
+    "YAHOO:^NDX",
+    "YAHOO:^GSPC",
+    "YAHOO:DX-Y.NYB",
+    "YAHOO:^N225",
+    "YAHOO:^GDAXI",
+    "YAHOO:AAPL",
+    "YAHOO:NVDA"
+  ];
 
   const intervals = ["1m","5m","15m","30m","1h","4h","1d","1w","1M"];
   const intervalIstfin = {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1M":"1mo"};
@@ -321,12 +354,23 @@
   }
 
     function loadWatchlist() {
+    const makeDefaults=()=>[...new Set(DEFAULT_WATCHLIST.filter(id=>!!ensureInstrument(id)))];
     try {
-      const v = JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
-      if (!Array.isArray(v)) return ["BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"];
-      return [...new Set(v.filter(id => !!ensureInstrument(id)))];
+      const stored=JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
+      if (!Array.isArray(stored)) return makeDefaults();
+
+      // 2.3.2's starter list was only five items. Expand that untouched starter
+      // list on update, but never overwrite a list the user has personally edited.
+      const isLegacyStarter=stored.length===LEGACY_STARTER_WATCHLIST.length &&
+        LEGACY_STARTER_WATCHLIST.every((id,index)=>stored[index]===id);
+      if(isLegacyStarter){
+        const migrated=makeDefaults();
+        try{localStorage.setItem(WATCH_KEY,JSON.stringify(migrated));}catch{}
+        return migrated;
+      }
+      return [...new Set(stored.filter(id => !!ensureInstrument(id)))];
     } catch {
-      return ["BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"];
+      return makeDefaults();
     }
   }
 
@@ -504,6 +548,8 @@
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
       if(currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3))){const id="YAHOO:"+forexCompact+"=X";return ensureInstrument(id)?id:null;}
     }
+    if(compact==="AKEUSDT")return "BINANCE-FUTURES:AKEUSDT";
+    if(compact==="MITOUSDT")return "BINANCE:MITOUSDT";
     if(/^[A-Z0-9]{2,18}USDT$/.test(compact))return "BINANCE:"+compact;
     if(/^[A-Z0-9]{3,8}$/.test(compact))return "BIST:"+compact;
     return null;
