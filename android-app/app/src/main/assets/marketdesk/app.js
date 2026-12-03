@@ -283,6 +283,7 @@
   let lowerCharts = [];
   let syncingTimeScales = false;
   let bars = [];
+  let stochRsiHistoryBars = [];
   let drawingLines = [];
   let drawingSeriesRuntime = [];
   let drawingMode = null;
@@ -681,7 +682,7 @@
     const url = new URL(BINANCE + "/klines");
     url.searchParams.set("symbol", pair);
     url.searchParams.set("interval", mapBinanceInterval(interval));
-    url.searchParams.set("limit", "500");
+    url.searchParams.set("limit", "1000");
     const response = await fetch(url.toString(), {cache:"no-store"});
     if (!response.ok) throw new Error("Binance mum verisi alınamadı (" + response.status + ").");
     const raw = await response.json();
@@ -694,18 +695,30 @@
   }
 
   async function fetchBinanceFuturesBars(pair,interval){
-    const url=new URL(BINANCE_FUTURES+"/fapi/v1/klines");url.searchParams.set("symbol",pair);url.searchParams.set("interval",mapBinanceInterval(interval));url.searchParams.set("limit","500");
+    const url=new URL(BINANCE_FUTURES+"/fapi/v1/klines");url.searchParams.set("symbol",pair);url.searchParams.set("interval",mapBinanceInterval(interval));url.searchParams.set("limit","1000");
     const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("Binance vadeli mum verisi alınamadı ("+response.status+").");
     const raw=await response.json();if(!Array.isArray(raw)||!raw.length)throw new Error(pair+" vadeli kontratı için mum bulunamadı.");
     return raw.map(row=>({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0}));
   }
   function mapOkxInterval(interval){return {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1H","4h":"4H","1d":"1D","1w":"1W","1M":"1M"}[interval]||"15m";}
   async function fetchOkxBars(instId,interval){
-    const url=new URL(OKX+"/api/v5/market/candles");url.searchParams.set("instId",instId);url.searchParams.set("bar",mapOkxInterval(interval));url.searchParams.set("limit","300");
-    const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("OKX mum verisi alınamadı ("+response.status+").");
-    const body=await response.json();if(body.code!=="0")throw new Error(body.msg||"OKX mum verisi bulunamadı.");
-    const rows=(body.data||[]).map(row=>({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0})).filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.close)).sort((a,b)=>a.time-b.time);
-    if(!rows.length)throw new Error(instId+" için OKX mum verisi bulunamadı.");return rows;
+    const byTime=new Map();let after=null;
+    for(let page=0;page<4;page++){
+      const url=new URL(OKX+"/api/v5/market/candles");url.searchParams.set("instId",instId);url.searchParams.set("bar",mapOkxInterval(interval));url.searchParams.set("limit","300");
+      if(after)url.searchParams.set("after",after);
+      const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("OKX mum verisi alınamadı ("+response.status+").");
+      const body=await response.json();if(body.code!=="0")throw new Error(body.msg||"OKX mum verisi bulunamadı.");
+      const raw=Array.isArray(body.data)?body.data:[];if(!raw.length)break;
+      raw.forEach(row=>{
+        const point={time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0};
+        if(Number.isFinite(point.time)&&Number.isFinite(point.close))byTime.set(point.time,point);
+      });
+      const oldest=Math.min(...raw.map(row=>Number(row[0])).filter(Number.isFinite));
+      if(raw.length<300||!Number.isFinite(oldest))break;
+      const next=String(Math.trunc(oldest));if(next===after)break;after=next;
+    }
+    const rows=[...byTime.values()].sort((a,b)=>a.time-b.time);
+    if(!rows.length)throw new Error(instId+" için OKX mum verisi bulunamadı.");return rows.slice(-1200);
   }
 
   async function fetchIstfinBars(symbol, interval) {
@@ -858,14 +871,14 @@
       :fetchQuote(item.id).catch(()=>null);
     if(item.provider==="binanceFutures"){
       const [history,quote]=await Promise.all([fetchBinanceFuturesBars(item.pair,interval),quotePromise]);
-      return {bars:history,quote,source:"Binance USDⓈ-M Perpetual",delay:"Kripto vadeli · gerçek zamanlı"};
+      return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:"Binance USDⓈ-M Perpetual",delay:"Kripto vadeli · gerçek zamanlı"};
     }
     if(item.provider==="okxSpot"||item.provider==="okxSwap"){
       const [history,quote]=await Promise.all([fetchOkxBars(item.pair,interval),quotePromise]);
-      return {bars:history,quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
+      return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
     }
     const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
-    return {bars:history,quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+    return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
   }
 
     function mapChartInterval(item, interval) {
@@ -1000,18 +1013,31 @@
     return studies.find(s=>s.id===id)?.label||id;
   }
   function simpleAverage(points,period){const out=[];for(let i=period-1;i<points.length;i++){let sum=0;for(let j=i-period+1;j<=i;j++)sum+=points[j].value;out.push({time:points[i].time,value:sum/period});}return out;}
+  function stochRsiInputBars(){
+    if(!bars.length)return [];
+    const firstVisibleTime=Number(bars[0].time),byTime=new Map();
+    stochRsiHistoryBars.forEach(point=>{const time=Number(point.time);if(Number.isFinite(time)&&time<firstVisibleTime)byTime.set(time,point);});
+    bars.forEach(point=>byTime.set(Number(point.time),point));
+    return [...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(entry=>entry[1]);
+  }
+  function visibleStochRsiPoints(points){
+    const byTime=new Map((Array.isArray(points)?points:[]).map(point=>[Number(point.time),point]));
+    return bars.map(bar=>byTime.get(Number(bar.time))).filter(point=>point&&Number.isFinite(Number(point.value))).map(point=>({time:point.time,value:Number(point.value)}));
+  }
+  function rememberStochRsiWarmupBar(bar){
+    if(!bar||!Number.isFinite(Number(bar.time)))return;
+    const time=Number(bar.time),index=stochRsiHistoryBars.findIndex(point=>Number(point.time)===time);
+    if(index>=0)stochRsiHistoryBars[index]=bar;else stochRsiHistoryBars.push(bar);
+    stochRsiHistoryBars.sort((a,b)=>Number(a.time)-Number(b.time));
+    if(stochRsiHistoryBars.length>1000)stochRsiHistoryBars=stochRsiHistoryBars.slice(-1000);
+  }
   function stochRsi(values,rsiLength=stochRsiParams.rsi,stochLength=stochRsiParams.stoch,smoothK=stochRsiParams.k,smoothD=stochRsiParams.d){
     const rsiPoints=rsi(values,rsiLength),raw=[];
     for(let i=stochLength-1;i<rsiPoints.length;i++){
       const window=rsiPoints.slice(i-stochLength+1,i+1),min=Math.min(...window.map(x=>x.value)),max=Math.max(...window.map(x=>x.value)),current=rsiPoints[i].value;
       raw.push({time:rsiPoints[i].time,value:max===min?50:((current-min)/(max-min))*100});
     }
-    const kActual=simpleAverage(raw,smoothK),dActual=simpleAverage(kActual,smoothD);
-    const kByTime=new Map(kActual.map(point=>[point.time,point.value]));
-    const dByTime=new Map(dActual.map(point=>[point.time,point.value]));
-    // Keep both lines aligned with MACD from candle one; 50 is the neutral warm-up value.
-    const k=values.map(bar=>({time:bar.time,value:kByTime.has(bar.time)?kByTime.get(bar.time):50}));
-    const d=values.map(bar=>({time:bar.time,value:dByTime.has(bar.time)?dByTime.get(bar.time):50}));
+    const k=simpleAverage(raw,smoothK),d=simpleAverage(k,smoothD);
     return {k,d};
   }
   function applyStochRsiParams(){
@@ -1095,10 +1121,10 @@
       });
       lowerCharts.push(c);
       if (id==="STOCHRSI") {
-        const values=stochRsi(bars);
+        const values=stochRsi(stochRsiInputBars());
         const k=c.addSeries(L.LineSeries,{color:"#b48cff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,title:"%K"});
         const d=c.addSeries(L.LineSeries,{color:"#e9b968",lineWidth:1,priceLineVisible:false,lastValueVisible:true,title:"%D"});
-        k.setData(alignStudyToMainCandles(values.k,50));d.setData(alignStudyToMainCandles(values.d,50));
+        k.setData(visibleStochRsiPoints(values.k));d.setData(visibleStochRsiPoints(values.d));
         c._byboraLiveSeries={id,k,d};
         k.createPriceLine({price:80,color:"rgba(255,113,134,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false,title:"80"});
         k.createPriceLine({price:20,color:"rgba(69,214,195,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false,title:"20"});
@@ -1437,8 +1463,10 @@
       const live=chartPanel._byboraLiveSeries;if(!live)return;
       try{
         if(live.id==="STOCHRSI"){
-          const values=stochRsi(bars);
-          live.k.update(values.k[values.k.length-1]);live.d.update(values.d[values.d.length-1]);
+          const values=stochRsi(stochRsiInputBars());
+          const lastK=values.k[values.k.length-1],lastD=values.d[values.d.length-1];
+          if(lastK&&Number(lastK.time)===Number(last.time))live.k.update(lastK);
+          if(lastD&&Number(lastD.time)===Number(last.time))live.d.update(lastD);
         }else if(live.id==="MACD"){
           const values=macd(bars),hist=values.hist[values.hist.length-1];
           live.h.update({...hist,color:hist.value>=0?"rgba(53,214,160,.5)":"rgba(255,113,134,.5)"});
@@ -1465,7 +1493,7 @@
     if(previous&&time===previous.time)bars[bars.length-1]=bar;
     else{
       bars.push(bar);newBar=true;
-      if(bars.length>2000){bars.shift();trimmed=true;}
+      if(bars.length>2000){rememberStochRsiWarmupBar(bars.shift());trimmed=true;}
     }
     if(chartType==="candles"&&candleSeries)candleSeries.update({time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
     else if(lineSeries)lineSeries.update({time,value:bar.close});
@@ -1515,7 +1543,7 @@
     }else{
       bar={time,open:previous.close,high:Math.max(previous.close,price),low:Math.min(previous.close,price),close:price,volume:0};
       bars.push(bar);newBar=true;
-      if(bars.length>2000){bars.shift();trimmed=true;}
+      if(bars.length>2000){rememberStochRsiWarmupBar(bars.shift());trimmed=true;}
     }
     if(chartType==="candles"&&candleSeries)candleSeries.update({time:bar.time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
     else if(lineSeries)lineSeries.update({time:bar.time,value:bar.close});
@@ -2891,6 +2919,7 @@
       }
       if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
       bars=result.bars;
+      stochRsiHistoryBars=Array.isArray(result.stochWarmupBars)?result.stochWarmupBars.slice(-1000):[];
       if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,result.quote);
       if (!bars.length) throw new Error("Seçili sembol ve zaman aralığı için mum verisi bulunamadı.");
       clearDrawingRuntime();
