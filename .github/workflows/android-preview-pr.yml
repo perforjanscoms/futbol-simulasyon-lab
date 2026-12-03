@@ -56,6 +56,17 @@ jobs:
       - name: Install Android 36 platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 
+      - name: Record stable APK signing certificate
+        id: signing
+        run: |
+          mkdir -p "$RUNNER_TEMP"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey > "$RUNNER_TEMP/keystore.txt"
+          EXPECTED=$(sed -n 's/.*SHA256: //p' "$RUNNER_TEMP/keystore.txt" | head -1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test -n "$EXPECTED"
+          echo "sha256=$EXPECTED" >> "$GITHUB_OUTPUT"
+          echo "Stable signing certificate SHA-256: $EXPECTED"
+
       - name: Download Lightweight Charts standalone library
         run: |
           curl -fsSL --retry 3 --retry-delay 2 --max-time 90 \
@@ -70,6 +81,16 @@ jobs:
 
       - name: Build APK
         run: gradle --no-daemon --stacktrace -p android-app assembleDebug
+
+      - name: Verify APK uses the stable signing certificate
+        env:
+          EXPECTED_CERT_SHA256: ${{ steps.signing.outputs.sha256 }}
+        run: |
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          ACTUAL=$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1 | tr '[:upper:]' '[:lower:]')
+          test -n "$ACTUAL"
+          test "$ACTUAL" = "$EXPECTED_CERT_SHA256"
+          echo "APK signing certificate verified: $ACTUAL"
 
       - name: Prepare preview APK
         run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Trend-Fix-Preview.apk
@@ -91,5 +112,5 @@ jobs:
           gh release create "$TAG" BYBORA-Market-Desk-Trend-Fix-Preview.apk \
             --target "$PR_HEAD_SHA" \
             --title "BYBORA Market Desk · Trend Fix PR Preview ${GITHUB_RUN_NUMBER}" \
-            --notes "Performance update for faster chart timeframe switching and watchlist quote rendering. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
+            --notes "BYBORA Market Desk 2.3.2-fast. Updated chart switching and live quote refresh. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
             --prerelease
