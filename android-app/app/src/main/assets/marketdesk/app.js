@@ -2687,7 +2687,7 @@
             continue;
           }
           const cached=watchQuoteCache.get(item.id);
-          if(cached&&Date.now()-Number(cached.updatedAt||0)<10000){
+          if(cached&&Date.now()-Number(cached.updatedAt||0)<6000){
             paintWatchlistQuoteRow(item,cached);
             continue;
           }
