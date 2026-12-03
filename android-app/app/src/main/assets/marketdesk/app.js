@@ -462,9 +462,36 @@
     return null;
   }
 
+  function readSavedTimeRange(symbol = activeSymbol, interval = activeInterval) {
+    try {
+      const saved=JSON.parse(localStorage.getItem(rangeStorageKey(symbol,interval))||"null");
+      if(saved?.type==="time"&&Number.isFinite(saved.fromTime)&&Number.isFinite(saved.toTime)&&saved.fromTime<saved.toTime)
+        return {from:saved.fromTime,to:saved.toTime};
+    }catch{}
+    return null;
+  }
+
+  function saveVisibleTimeRange(range) {
+    if(!range||!Number.isFinite(Number(range.from))||!Number.isFinite(Number(range.to))||Number(range.from)>=Number(range.to))return;
+    try{localStorage.setItem(rangeStorageKey(),JSON.stringify({type:"time",fromTime:Number(range.from),toTime:Number(range.to)}));}catch{}
+  }
+
   function saveVisibleRange(range) {
-    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || range.from >= range.to) return;
-    try { localStorage.setItem(rangeStorageKey(), JSON.stringify(range)); } catch {}
+    if(!range||!Number.isFinite(range.from)||!Number.isFinite(range.to)||range.from>=range.to)return;
+    try{saveVisibleTimeRange(chart?.timeScale().getVisibleRange());}catch{}
+  }
+
+  function logicalRangeToTimeRange(range,data) {
+    if(!range||!Number.isFinite(range.from)||!Number.isFinite(range.to)||!Array.isArray(data)||data.length<2)return null;
+    const timeAt=index=>{
+      const last=data.length-1;
+      if(index<=0)return Number(data[0].time)+index*(Number(data[1].time)-Number(data[0].time));
+      if(index>=last)return Number(data[last].time)+(index-last)*(Number(data[last].time)-Number(data[last-1].time));
+      const left=Math.floor(index),fraction=index-left;
+      return Number(data[left].time)+(Number(data[left+1].time)-Number(data[left].time))*fraction;
+    };
+    const from=timeAt(range.from),to=timeAt(range.to);
+    return Number.isFinite(from)&&Number.isFinite(to)&&from<to?{from,to}:null;
   }
 
   function getIstfinKey() {
@@ -2889,7 +2916,9 @@
     const requestedInterval=activeInterval;
     const item=instrument(requestedSymbol);
     const previousBarsLength=bars.length;
-    const savedRange = preserveView && chart ? chart.timeScale().getVisibleLogicalRange() : readSavedRange();
+    const previousLastBarTime=bars.length?Number(bars[bars.length-1].time):null;
+    const savedLogicalRange=preserveView&&chart?chart.timeScale().getVisibleLogicalRange():readSavedRange();
+    const savedTimeRange=preserveView&&chart?chart.timeScale().getVisibleRange():readSavedTimeRange();
     if (!item) return;
     if (!createChartIfNeeded()) {
       setMessage("Grafik motoru yüklenemedi","Grafik kitaplığı internetten alınamadı. İnternet bağlantısını kontrol edip yeniden dene.");
@@ -2930,24 +2959,27 @@
       renderStudies();
       drawingLines=loadDrawings(activeSymbol);
       restoreDrawingLines();renderDrawingList();
-      const rangeToRestore = savedRange || (!preserveView ? readSavedRange() : null);
-      if (rangeToRestore) {
-        const delta=preserveView&&previousBarsLength>0?bars.length-previousBarsLength:0;
-        const wasFollowing=preserveView&&previousBarsLength>0&&rangeToRestore.to>=previousBarsLength-5;
-        const shiftedRange=delta>0&&wasFollowing
-          ?{from:rangeToRestore.from+delta,to:rangeToRestore.to+delta}
-          :rangeToRestore;
-        // Keep the same visible candles on refresh. Only move the window when
-        // the user was already following the newest candles and new bars arrived.
-        const lastCandleIndex=bars.length-1;
-        const trailingEmptySpace=Math.max(0,shiftedRange.to-lastCandleIndex);
-        const normalizedRange=trailingEmptySpace>0
-          ? {from:shiftedRange.from-trailingEmptySpace,to:lastCandleIndex}
-          : shiftedRange;
-        try { chart.timeScale().setVisibleLogicalRange(normalizedRange); }
-        catch { chart.timeScale().fitContent(); }
-      } else {
+      let timeRange=savedTimeRange||logicalRangeToTimeRange(savedLogicalRange,bars);
+      if(timeRange){
+        // When the user was already at the live edge, follow newly closed candles
+        // by their real elapsed time. Otherwise keep the exact timestamps in view.
+        const newLastBarTime=Number(bars[bars.length-1]?.time);
+        const wasFollowing=preserveView&&previousBarsLength>0&&savedLogicalRange&&savedLogicalRange.to>=previousBarsLength-5;
+        if(wasFollowing&&Number.isFinite(previousLastBarTime)&&Number.isFinite(newLastBarTime)&&newLastBarTime>previousLastBarTime){
+          const elapsed=newLastBarTime-previousLastBarTime;
+          timeRange={from:Number(timeRange.from)+elapsed,to:Number(timeRange.to)+elapsed};
+        }
+        try{
+          chart.timeScale().setVisibleRange(timeRange);
+          saveVisibleTimeRange(chart.timeScale().getVisibleRange());
+        }catch{
+          // Do not fitContent on a refresh failure: preserving the user's
+          // current zoom/scroll position is safer than snapping to the left.
+          try{chart.timeScale().setVisibleLogicalRange(savedLogicalRange);}catch{}
+        }
+      }else{
         chart.timeScale().fitContent();
+        saveVisibleTimeRange(chart.timeScale().getVisibleRange());
       }
       const alignedRange=chart.timeScale().getVisibleLogicalRange();
       if(alignedRange)syncRawChartRanges(chart,alignedRange);
