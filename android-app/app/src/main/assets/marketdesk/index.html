@@ -24,7 +24,7 @@
       </div>
       <div class="topbar-center">
         <span class="connection-lamp" id="connectionLamp"></span>
-        <span id="connectionText">VERİ KAYNAĞI BEKLENİYOR</span>
+        <span id="connectionText"></span>
         <span class="topbar-divider"></span>
         <span id="clock">--:--:-- TRT</span>
       </div>
@@ -68,8 +68,15 @@
         <div class="watchlist-tools">
           <button id="toggleWatchOrderControls" class="watch-order-toggle" type="button" aria-expanded="false" aria-pressed="false">Taşıma düğmelerini göster</button>
           <div class="watchlist-backup-buttons">
-            <button id="importWatchlist" type="button">İçe aktar</button>
-            <button id="exportWatchlist" type="button">Dışa aktar</button>
+            <button id="importWatchlist" type="button">İzleme listesini içe aktar</button>
+            <button id="exportWatchlist" type="button">İzleme listesini dışa aktar</button>
+          </div>
+        </div>
+        <div class="workspace-backup-tools">
+          <span>ÇALIŞMA ALANLARI</span>
+          <div>
+            <button id="importWorkspaces" type="button">İçe aktar</button>
+            <button id="exportWorkspaces" type="button">Dışa aktar</button>
           </div>
         </div>
 
@@ -153,7 +160,7 @@
               <div class="chart-symbol-line">
                 <div class="chart-market-identity">
                   <div class="chart-market-title">
-                    <span class="chart-live-status" id="chartLiveStatus"><i></i><span id="chartStatusText">VERİ YÜKLENİYOR</span></span>
+                    <span class="chart-live-status" id="chartLiveStatus"><i></i><span id="chartStatusText"></span></span>
                     <i class="chart-symbol-dot" aria-hidden="true"></i>
                     <span id="chartTicker">BTC/USDT</span>
                     <span class="chart-source" id="chartSource">Binance</span>
@@ -348,7 +355,7 @@
           <div><strong>Android bildirimleri</strong><small id="alertPermissionStatus">İzin durumu kontrol ediliyor…</small></div>
           <button class="secondary-button" id="enableAlertNotifications">Bildirimleri aç</button>
         </div>
-        <p class="alert-note">Uygulama açıkken fiyatlar 15 saniyede bir kontrol edilir; her sembol için 3 deneme yapılır. Tetiklenme tarihi ve saati Türkiye saatiyle kaydedilir. Uygulama kapalıyken veya sağlayıcı fiyat verisi vermezken alarm garantisi yoktur.</p>
+        <p class="alert-note">Etkin alarmlar Android arka plan hizmetinde izlenir. Forex ve Binance fiyatları canlı tick akışıyla, diğer piyasa kaynakları yaklaşık 15 saniyelik yedek kontrollerle takip edilir. Alarm tetiklenince sesli ve titreşimli bildirim gönderilir. Bunun için bildirim izni ve açık internet bağlantısı gerekir; arka plan izleme pil tüketir. Telefonun uygulamayı zorla durdurması veya ağ/veri sağlayıcı kesintileri alarmı geciktirebilir.</p>
         <div class="alert-list-heading"><strong>Kurulu alarmlar</strong><span id="alertCountSummary">—</span></div>
         <div class="price-alert-list" id="priceAlertList"></div>
       </section>
