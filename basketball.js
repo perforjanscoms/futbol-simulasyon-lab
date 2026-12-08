@@ -212,7 +212,13 @@
     element("bbRerun").addEventListener("click", () => runSimulation(false));
     element("bbMarket").addEventListener("change", () => { configureBetPicks(); evaluateBet(); });
     ["bbPick","bbLine","bbOdds","bbStake"].forEach(id => element(id).addEventListener("input", evaluateBet));
-    element("bbPick").addEventListener("change", evaluateBet);
+    element("bbPick").addEventListener("change", () => {
+      if (element("bbMarket").value === "spread") {
+        const current = Number(element("bbLine").value);
+        if (Number.isFinite(current)) element("bbLine").value = String(-current);
+      }
+      evaluateBet();
+    });
     element("bbPlaceBet").addEventListener("click", placeVirtualBet);
     element("bbResetBankroll").addEventListener("click", resetVirtualBankroll);
     element("bbBetHistory").addEventListener("click", onSettleClick);
@@ -296,11 +302,12 @@
       let hs = homeQ.reduce((x,y)=>x+y,0);
       let as = awayQ.reduce((x,y)=>x+y,0);
       let overtime = 0;
-      while (hs === as && overtime < 3) {
+      while (hs === as && overtime < 10) {
         overtime++;
         hs += Math.max(7, Math.round(11 + normal() * 3.4));
         as += Math.max(7, Math.round(11 + normal() * 3.4));
       }
+      if (hs === as) hs += 1;
       const total = hs + as;
       const halfHome = homeQ[0] + homeQ[1];
       const halfAway = awayQ[0] + awayQ[1];
