@@ -1764,3 +1764,17 @@ html,body,.app-shell{background:#05070b!important}
     max-height:650px!important;
   }
 }
+
+
+/* PR33: remove excess top gap above the Ham Grafik / workspace tabs. */
+.chart-mode-row{
+  padding-top:0!important;
+  margin-top:0!important;
+}
+.chart-mode-row>.chart-mode-tabs{
+  padding-top:0!important;
+}
+.chart-mode-row .chart-mode-tab,
+.chart-mode-row .chart-mode-create{
+  margin-top:0!important;
+}
