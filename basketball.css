@@ -1,0 +1,131 @@
+/* Basketball and virtual betting modules */
+.bb-top-nav{display:flex;align-items:center;gap:7px;margin-left:8px}
+.bb-top-nav a{font:700 10px 'DM Mono',monospace;letter-spacing:.03em;color:#c7f36b;text-decoration:none;border:1px solid #30465c;border-radius:8px;padding:9px 10px;background:#132136;white-space:nowrap}
+.bb-top-nav a:hover{border-color:#c7f36b}
+.bb-panel,.bb-betting-panel{margin-top:24px}
+.bb-section-head{align-items:flex-start}
+.bb-engine-pill{font:9px 'DM Mono';letter-spacing:.08em;color:#c7f36b;border:1px solid #3a5235;border-radius:100px;padding:8px 10px;white-space:nowrap}
+.bb-toolbar{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:22px 0 14px}
+.bb-toolbar label,.bb-bet-controls label{display:grid;gap:7px;color:#91a5bd;font:10px 'DM Mono';letter-spacing:.06em}
+.bb-toolbar select,.bb-team-card select,.bb-bet-controls select,.bb-bet-controls input{min-width:0;width:100%;background:#0b1726;border:1px solid #30435a;border-radius:9px;color:#e9f1f8;padding:11px 12px;font:600 12px Manrope;outline:none}
+.bb-toolbar select{min-width:245px}
+.bb-match-selectors{display:grid;grid-template-columns:1fr 52px 1fr;gap:12px;align-items:center}
+.bb-team-card{padding:17px;background:#0d1929;border:1px solid #2a3c52;border-radius:13px}
+.bb-team-card.home{border-top:2px solid #7fd6bf}
+.bb-team-card.away{border-top:2px solid #91a7ff}
+.bb-team-card>label{display:block;color:#8fa2bb;font:10px 'DM Mono';letter-spacing:.1em;margin-bottom:9px}
+.bb-team-card select{font-size:15px;font-weight:800}
+.bb-team-hint{display:block;margin-top:9px;color:#6f849d;font-size:10px}
+.bb-versus{text-align:center;color:#657d98;font:11px 'DM Mono';letter-spacing:.1em}
+.bb-profiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.bb-profiles details{background:#0d1928;border:1px solid #26384e;border-radius:10px;padding:12px 14px}
+.bb-profiles summary{cursor:pointer;color:#b7c7d7;font-weight:700;font-size:11px}
+.bb-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.bb-profile-grid label{display:grid;gap:5px;color:#8195ac;font-size:9px}
+.bb-profile-grid input{width:100%;min-width:0;border:1px solid #30445b;border-radius:7px;background:#081422;color:#eff5fb;padding:8px;font:11px 'DM Mono'}
+.bb-action-row{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:17px}
+.bb-action-row p{max-width:620px;margin:0;line-height:1.55}
+.bb-action-row .button{min-width:260px}
+.bb-results{margin-top:23px}
+.bb-results-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 2px 14px}
+.bb-results-head h2{font-size:22px;margin:7px 0 0;letter-spacing:-.035em}
+.bb-results-head p{margin:6px 0 0}
+.bb-result-cards{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.bb-result-card{margin:0}
+.bb-win-row{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin:24px 0 15px}
+.bb-win-row strong{display:block;font:700 clamp(28px,4vw,40px) 'DM Mono';letter-spacing:-.06em}
+.bb-win-row div:first-child strong{color:#7fd6bf}
+.bb-win-row div:last-child strong{color:#9aabff}
+.bb-win-row span{display:block;margin-top:7px;color:#7e93ab;font:9px 'DM Mono';letter-spacing:.08em}
+.bb-prob-bar{height:8px;display:flex;gap:3px;overflow:hidden;border-radius:20px;background:#26384c}
+.bb-prob-bar i:first-child{background:#7fd6bf}
+.bb-prob-bar i:last-child{background:#91a7ff}
+.bb-favorite{font-size:11px;color:#bac9d8;margin:14px 0 0}
+.bb-score{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:25px 0 20px}
+.bb-score strong{font:700 clamp(24px,3.5vw,34px) 'DM Mono';letter-spacing:-.06em;white-space:nowrap}
+.bb-score span{color:#9fb1c6;font-size:11px}
+.bb-mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bb-mini-stats div{border-top:1px solid #2a3d53;padding-top:10px}
+.bb-mini-stats span{display:block;color:#7188a3;font:9px 'DM Mono';letter-spacing:.08em}
+.bb-mini-stats b{display:block;margin-top:6px;color:#e4edf6;font:12px 'DM Mono'}
+.bb-market-prob,.bb-stats-panel{margin-top:15px}
+.bb-market-prob h3,.bb-ledger-head h3,.bb-stats-panel h3{font-size:16px;margin:6px 0 0}
+.bb-market-rows{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.bb-market-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:11px;background:#0d1928;border:1px solid #23364c;border-radius:9px;color:#9badc0;font-size:11px}
+.bb-market-row b{color:#e6eef7;font:600 12px 'DM Mono'}
+.bb-market-row>i{grid-column:1/-1;height:4px;border-radius:10px;background:#26374b;overflow:hidden}
+.bb-market-row em{display:block;height:100%;background:#c7f36b;border-radius:10px}
+.bb-stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:17px}
+.bb-stat-row{display:grid;grid-template-columns:1fr 48px 18px 48px;align-items:center;gap:8px;padding:11px;background:#0d1928;border:1px solid #23364c;border-radius:9px;color:#889db5;font-size:10px}
+.bb-stat-row strong{font:600 12px 'DM Mono';color:#e6eef7;text-align:right}
+.bb-stat-row i{text-align:center;color:#526880;font-style:normal}
+.bb-caveat{margin:14px 3px 0;color:#7188a3;font-size:10px;line-height:1.6}
+.bb-betting-panel{border-color:#3d4c3c}
+.bb-bankroll{min-width:165px;padding:11px 14px;border:1px solid #3b5238;border-radius:11px;background:#0d1b20;text-align:right}
+.bb-bankroll span{display:block;color:#91a78d;font:9px 'DM Mono';letter-spacing:.1em}
+.bb-bankroll strong{display:block;color:#c7f36b;font:700 20px 'DM Mono';margin-top:4px}
+.bb-bankroll small{display:block;color:#7f9781;font-size:9px;margin-top:4px}
+.bb-bet-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:20px}
+.bb-bet-controls,.bb-evaluation{padding:17px;background:#0d1928;border:1px solid #293c50;border-radius:12px}
+.bb-bet-controls{display:grid;gap:12px}
+.bb-input-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bb-bet-controls input:disabled{opacity:.4}
+.bb-bet-controls .button{width:100%}
+.bb-bet-controls .small{margin:0;line-height:1.55}
+.bb-eval-main{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.bb-eval-main div{padding:13px;background:#132338;border-radius:9px}
+.bb-eval-main span,.bb-eval-rows span{display:block;color:#8095ad;font:9px 'DM Mono';letter-spacing:.08em}
+.bb-eval-main strong{display:block;color:#eaf2fa;font:700 25px 'DM Mono';margin-top:8px}
+.bb-eval-rows{display:grid;gap:0}
+.bb-eval-rows div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #26374b}
+.bb-eval-rows b{font:600 11px 'DM Mono';color:#dce7f2;text-align:right}
+.bb-value-note{margin:13px 0 0;color:#9fb2c8;font-size:10px;line-height:1.55}
+.bb-ledger-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}
+.bb-bet-history{display:grid;gap:8px}
+.bb-empty{padding:20px;text-align:center;color:#7287a0;background:#0d1928;border:1px dashed #31445a;border-radius:10px;font-size:11px}
+.bb-bet-row{display:grid;grid-template-columns:1.3fr 1fr auto;gap:12px;align-items:center;padding:12px;background:#0d1928;border:1px solid #26384d;border-radius:10px}
+.bb-bet-main{display:grid;gap:4px;min-width:0}
+.bb-bet-main>strong{color:#e4edf5;font-size:11px}
+.bb-bet-main small{color:#7187a0;font-size:9px}
+.bb-bet-status{justify-self:start;padding:4px 6px;border-radius:5px;background:#25384c;color:#a9bbcf;font:8px 'DM Mono';letter-spacing:.08em}
+.bb-bet-status.won{color:#c7f36b;background:#283b29}
+.bb-bet-status.lost{color:#f18a7b;background:#452c31}
+.bb-bet-status.void{color:#e7bd68;background:#403a2c}
+.bb-bet-meta{display:flex;flex-wrap:wrap;gap:9px;color:#7187a0;font-size:9px}
+.bb-bet-meta b{color:#d7e2ed;font:600 10px 'DM Mono'}
+.bb-settle-actions{display:flex;gap:5px}
+.bb-settle-actions button{border:1px solid #40536a;background:#17263a;color:#cbd8e7;border-radius:6px;padding:7px;font-size:9px;cursor:pointer}
+.bb-settle-actions button:first-child{border-color:#526b3b;color:#c7f36b}
+.bb-settle-actions button:nth-child(2){border-color:#634149;color:#f18a7b}
+.bb-net{font:600 11px 'DM Mono';white-space:nowrap;color:#a8b8c9}
+.bb-net.positive{color:#c7f36b}
+.bb-net.negative{color:#f18a7b}
+@media(max-width:760px){
+  .bb-top-nav{gap:4px;margin-left:3px}
+  .bb-top-nav a{padding:8px 7px;font-size:8px}
+  .bb-toolbar{align-items:stretch;flex-direction:column}
+  .bb-toolbar select{min-width:0}
+  .bb-match-selectors{grid-template-columns:1fr;gap:8px}
+  .bb-versus{padding:1px}
+  .bb-profiles,.bb-result-cards,.bb-bet-grid{grid-template-columns:1fr}
+  .bb-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bb-action-row{align-items:stretch;flex-direction:column}
+  .bb-action-row .button{width:100%;min-width:0}
+  .bb-results-head{align-items:flex-start}
+  .bb-results-head h2{font-size:18px}
+  .bb-market-rows{grid-template-columns:repeat(2,1fr)}
+  .bb-stats-grid{grid-template-columns:1fr}
+  .bb-section-head{flex-wrap:wrap}
+  .bb-bankroll{width:100%;text-align:left}
+  .bb-bet-row{grid-template-columns:1fr}
+  .bb-settle-actions{flex-wrap:wrap}
+}
+@media(max-width:420px){
+  .bb-top-nav a{font-size:0;padding:8px}
+  .bb-top-nav a:first-letter{font-size:14px}
+  .bb-profile-grid{grid-template-columns:1fr 1fr}
+  .bb-market-rows{grid-template-columns:1fr}
+  .bb-mini-stats{grid-template-columns:1fr 1fr}
+  .bb-mini-stats div:last-child{grid-column:1/-1}
+  .bb-score{align-items:flex-start;flex-direction:column}
+}

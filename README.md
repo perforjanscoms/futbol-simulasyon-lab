@@ -48,3 +48,26 @@ Canlı skor ve günün fikstürü, API-Football v3 üzerinden alınabilir. Ayrı
 API-Football'ın ücretsiz planı günlük 100 istektir. Sağlayıcı fikstür uç noktasını canlı maçlarda yaklaşık 15 saniyede bir günceller; fakat bu uygulama ücretsiz kotayı korumak için 30 dakikalık otomatik yenileme sunar. İstek kotası API yanıtından okunabiliyorsa uygulamada gösterilir.
 
 **Güvenlik ve kapsam:** API anahtarı GitHub dosyalarına yazılmaz; bu tarayıcının `localStorage` alanında tutulur ve API'ye doğrudan bu tarayıcıdan gönderilir. Anahtarı sohbet içinde paylaşmayın. API-Football panelinde mümkünse kullanım alanını uygulamanın alan adıyla sınırlandırın. Bu canlı mod şu anda gerçek skor/fikstür akışını gösterir ve eşleşmeyi simülatöre taşır; canlı maçın dakika/skor bilgisini tam maç gol modeline otomatik katmaz. Model tahminleri ayrı bir simülasyon hesabıdır, canlı skor kaynağının tahmini değildir.
+
+
+## Basketbol / NBA simülatörü ve sanal bahis laboratuvarı
+
+Yeni **Basketbol / NBA** modülü futbol simülatörünü kaldırmaz; aynı uygulamaya ikinci bir spor motoru olarak eklenir.
+
+- NBA için 30 takım, ayrıca EuroLeague ve Türkiye BSL için düzenlenebilir örnek takım havuzları bulunur. Özel takım havuzuna kullanıcı kendi takımlarını ekleyebilir.
+- Her takımın güç puanı, hücum ve savunma verimliliği, tempo, form, yorgunluk, dinlenme, üç sayı yüzdesi, ribaund, iç saha avantajı ve istikrar parametreleri düzenlenebilir; değerler tarayıcıda saklanır.
+- Motor, dört çeyrek skorlarını ve beraberlik halinde uzatmayı Monte Carlo yaklaşımıyla 20.000 kez örnekler. Galibiyet olasılıkları, beklenen skor, ilk yarı, çeyrek, toplam sayı, handikap ve takım istatistiği çıktıları üretir.
+- **Bahis Laboratuvarı** bölümünde maç sonucu, sayı handikapı, maç toplamı, ilk yarı toplamı ve takım toplamı pazarları incelenir. Kullanıcı ondalık oranı ve sanal tutarı kendisi girer; model olasılığı, oranın ima ettiği olasılık, adil oran, edge, beklenen değer ve teorik çeyrek-Kelly büyüklüğü hesaplanır.
+- Sanal bahis geçmişi ve 1.000 birim başlangıç bakiyesi tarayıcıda saklanır. Bahisler sonradan kazandı/kaybetti/iade olarak işaretlenebilir; bakiye buna göre güncellenir.
+- Modül gerçek para kabul etmez, ödeme/bahis şirketi bağlantısı kurmaz ve otomatik bahis oynatmaz.
+
+### Basketbol modeli: veri ve sınırlamalar
+
+Takım profilleri nötr, düzenlenebilir başlangıç değerleriyle açılır; takım isimleri güncel kadro, sezon performansı veya sakatlık verisi olarak yorumlanmamalıdır. Kadro, oyuncu dakikası, sakatlık, seyahat, son maç formu ve güncel oran akışı otomatik alınmaz. Gerçek bir maçı değerlendirmeden önce takım parametrelerini doğrulanmış ve güncel verilerle güncelleyin. EuroLeague ve Türkiye BSL listeleri örnek havuzlardır; sezon içi katılım ve takım isimleri değişebilir.
+
+Basketbol çıktıları varsayımlara dayalı istatistiksel senaryolardır; kesin skor, kazanç veya bahis tavsiyesi değildir. Bahis oranları kullanıcı tarafından elle girilir. Edge ve beklenen değer hesapları modelin doğru kalibre edildiğini kanıtlamaz; Kelly yalnızca teorik bir sermaye yönetimi göstergesidir.
+
+### Yeni dosyalar
+
+- `basketball.js`: basketbol simülasyon motoru, takım profilleri, oran analizi ve sanal kupon geçmişi
+- `basketball.css`: basketbol ve bahis modüllerinin masaüstü/mobil arayüzü

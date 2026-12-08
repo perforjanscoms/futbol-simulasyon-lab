@@ -2,13 +2,13 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1321"><meta name="description" content="Kulüp ve milli takımlar için Poisson tabanlı futbol maç simülatörü.">
-  <title>Futbol Simülasyon Laboratuvarı</title><link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#0b1321"><meta name="description" content="Futbol, basketbol ve NBA için istatistiksel maç simülasyonu; sanal bahis oranı ve kupon laboratuvarı.">
+  <title>Futbol & Basketbol Simülasyon Laboratuvarı</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="basketball.css?v=20261209">
 </head>
 <body>
 <header class="topbar"><a class="brand" href="#top"><span class="brand-mark">⚽</span><span>FUTBOL<span class="brand-accent">LAB</span><small>MAÇ SİMÜLASYON MERKEZİ</small></span></a><div class="top-actions"><span class="status"><i></i> Yerel model aktif</span><button id="exportBtn" class="button subtle">Verileri dışa aktar</button><label class="button subtle import-label">Veri içe aktar<input id="importFile" type="file" accept=".json,.csv,application/json,text/csv"></label></div></header>
 <main id="top" class="shell">
-  <section class="hero"><div><div class="eyebrow">İSTATİSTİKSEL MAÇ MOTORU <span>v1.0</span></div><h1>Maçı sezgiyle değil,<br><em>olasılıkla</em> incele.</h1><p>655 takım arasından iki ekip seç. Takım güçlerini düzenle, Poisson olasılıklarını ve sanal maç istatistiklerini hesapla.</p></div><div class="hero-stat"><strong>655</strong><span>TAKIM KAYDI</span><div>446 kulüp · 209 milli takım</div></div></section>
+  <section class="hero"><div><div class="eyebrow">İSTATİSTİKSEL MAÇ MOTORU <span>v1.0</span></div><h1>Maçı sezgiyle değil,<br><em>olasılıkla</em> incele.</h1><p>Futbol, basketbol ve NBA maçlarını istatistiksel modellerle simüle et. Takım parametrelerini düzenle; olasılıkları, sayı dağılımını ve sanal bahis senaryolarını incele.</p></div><div class="hero-stat"><strong>655</strong><span>TAKIM KAYDI</span><div>446 kulüp · 209 milli takım</div></div></section>
   <section class="panel selector-panel">
     <div class="section-head"><div><span class="kicker">01 / EŞLEŞME</span><h2>Takımları seç</h2></div><div class="tabs" role="tablist"><button class="tab active" data-type="club">Kulüp takımları</button><button class="tab" data-type="national">Milli takımlar</button></div></div>
     <div class="match-selectors">
@@ -75,5 +75,5 @@
   <section class="panel teams-panel"><div class="section-head"><div><span class="kicker">TAKIM VERİTABANI</span><h2>Takım havuzu</h2></div><div class="team-count" id="teamCount">655 takım</div></div><div class="team-tools"><input id="teamSearch" placeholder="Takım adıyla ara..."><div class="tabs compact"><button class="tab active" data-filter="all">Tümü</button><button class="tab" data-filter="club">Kulüpler</button><button class="tab" data-filter="national">Milli takımlar</button></div></div><div id="teamChips" class="team-chips"></div><div class="list-footer" id="listFooter"></div></section>
   <footer><span>FUTBOL LAB · Bağımsız istatistiksel simülatör</span><span>Veri kaynağı: SanalMaç'ın herkese açık takım listesi · Model: açık Poisson + rating yaklaşımı</span></footer>
 </main>
-<script src="app.js?v=20261109-score-sampling"></script>
+<script src="app.js?v=20261109-score-sampling"></script><script src="basketball.js?v=20261209"></script>
 </body></html>
