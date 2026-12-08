@@ -1778,3 +1778,20 @@ html,body,.app-shell{background:#05070b!important}
 .chart-mode-row .chart-mode-create{
   margin-top:0!important;
 }
+
+
+/* PR34: slightly reduce the chart viewport one more step. */
+@media(max-width:760px){
+  .chart-container{
+    height:41vh!important;
+    min-height:246px!important;
+    max-height:420px!important;
+  }
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(55vh,640px)!important;
+    min-height:330px!important;
+    max-height:640px!important;
+  }
+}
