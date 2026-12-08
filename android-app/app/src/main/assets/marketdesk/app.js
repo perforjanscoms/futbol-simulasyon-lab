@@ -782,7 +782,7 @@
     return intervalIstfin[interval] || "15m";
   }
 
-  async function fetchBinanceBars(pair, interval) {
+  async function fetchBinanceBars(pair, interval, options = {}) {
     const controllers = [];
     const launchTimers = [];
     let cancelled = false;
@@ -794,7 +794,12 @@
         const url = new URL(base + "/klines");
         url.searchParams.set("symbol", pair);
         url.searchParams.set("interval", mapBinanceInterval(interval));
-        url.searchParams.set("limit", "1000");
+        const requestedLimit = Number(options.limit);
+        url.searchParams.set("limit", String(Number.isFinite(requestedLimit)
+          ? Math.max(1, Math.min(1000, Math.round(requestedLimit))) : 1000));
+        if (options.endTime !== undefined && options.endTime !== null && Number.isFinite(Number(options.endTime))) {
+          url.searchParams.set("endTime", String(Math.trunc(Number(options.endTime))));
+        }
         const response = await fetch(url.toString(), {cache:"no-store",signal:controller.signal});
         if (!response.ok) throw new Error(base + " HTTP " + response.status);
         const raw = await response.json();
@@ -1022,7 +1027,17 @@
     }
     try {
       const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
-      return {bars:history,stochWarmupBars:[],quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+      let stochWarmupBars=[];
+      if(history.length){
+        // Fetch candles immediately before the first displayed candle. This lets
+        // Stoch RSI calculate its first visible K/D values without shifting its
+        // start to the right.
+        stochWarmupBars=await fetchBinanceBars(item.pair,mapChartInterval(item,interval),{
+          limit:stochRsiWarmupCount(),
+          endTime:Number(history[0].time)*1000-1
+        }).catch(()=>[]);
+      }
+      return {bars:history,stochWarmupBars,quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
     } catch (binanceError) {
       // Public fallback providers keep the chart usable when Binance endpoints are unavailable on a mobile network.
       const okxPair=String(item.pair||"").replace(/USDT$/,"-USDT");
@@ -1030,14 +1045,21 @@
       const fallbacks=[];
       if(okxPair!==item.pair&&/^[A-Z0-9]+-USDT$/.test(okxPair)){
         fallbacks.push(fetchOkxBars(okxPair,interval).then(history=>({
-          bars:history.slice(-1000),quote:null,source:"OKX Spot · Binance yedek",delay:"Kripto · OKX yedek piyasa verisi"
+          bars:history.slice(-1000),stochWarmupBars:history.slice(0,-1000),
+          quote:null,source:"OKX Spot · Binance yedek",delay:"Kripto · OKX yedek piyasa verisi"
         })));
       }
       if(yahooPair!==item.pair&&/^[A-Z0-9]+-USD$/.test(yahooPair)){
-        fallbacks.push(fetchYahooBars(yahooPair,interval).then(result=>({
-          bars:result.bars.slice(-1000),quote:result.quote,source:"Yahoo Finance · Binance yedek",
-          delay:"Kripto · Yahoo Finance referans verisi (gecikmeli)"
-        })));
+        fallbacks.push(fetchYahooBars(yahooPair,interval).then(result=>{
+          const visible=result.bars.slice(-1000);
+          const warmupStart=Math.max(0,result.bars.length-visible.length-stochRsiWarmupCount());
+          return {
+            bars:visible,
+            stochWarmupBars:result.bars.slice(warmupStart,result.bars.length-visible.length),
+            quote:result.quote,source:"Yahoo Finance · Binance yedek",
+            delay:"Kripto · Yahoo Finance referans verisi (gecikmeli)"
+          };
+        }));
       }
       if(fallbacks.length){
         try{
@@ -1189,8 +1211,15 @@
     return [...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(entry=>entry[1]);
   }
   function visibleStochRsiPoints(points){
-    const byTime=new Map((Array.isArray(points)?points:[]).map(point=>[Number(point.time),point]));
-    return bars.map(bar=>byTime.get(Number(bar.time))).filter(point=>point&&Number.isFinite(Number(point.value))).map(point=>({time:point.time,value:Number(point.value)}));
+    // Use the main candle timestamps verbatim, including the earliest and latest
+    // candles. Warm-up bars calculate the true first values; 50 is a safe
+    // neutral fallback only if a data provider cannot supply enough history.
+    return alignStudyToMainCandles(points,50);
+  }
+  function stochRsiWarmupCount(){
+    return Math.min(1000,Math.max(64,
+      Number(stochRsiParams.rsi)+Number(stochRsiParams.stoch)+
+      Number(stochRsiParams.k)+Number(stochRsiParams.d)+8));
   }
   function rememberStochRsiWarmupBar(bar){
     if(!bar||!Number.isFinite(Number(bar.time)))return;
