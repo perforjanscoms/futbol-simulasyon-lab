@@ -27,6 +27,8 @@
   const STOCH_RSI_KEY = "bybora_stochrsi_params_v1";
   const STOCH_RSI_1433_MIGRATION_KEY = "bybora_stochrsi_1433_migrated_v1";
   const OVERLAY_PARAMS_KEY = "bybora_overlay_params_v1";
+  const MA_SLOTS_KEY = "bybora_moving_average_slots_v1";
+  const CHART_VIEWPORT_MIGRATION_KEY = "bybora_chart_viewport_2_4_2_v1";
   const MARKET_CATALOG_KEY = "bybora_market_catalogs_v2";
   const MARKET_CATALOG_TTL = 12 * 60 * 60 * 1000;
   const ALERTS_KEY = "bybora_price_alerts_v1";
@@ -221,13 +223,10 @@
   const intervalIstfin = {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1M":"1mo"};
   const intervalBinance = {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1M":"1M"};
   const studies = [
-    {id:"EMA20",label:"EMA 20",type:"overlay"},
-    {id:"EMA50",label:"EMA 50",type:"overlay"},
-    {id:"SMA200",label:"SMA 200",type:"overlay"},
     {id:"BB",label:"Bollinger Bands",type:"overlay"},
     {id:"VWAP",label:"VWAP",type:"overlay"},
     {id:"STOCHRSI",label:"Stoch RSI",type:"lower"},
-    {id:"MACD",label:"MACD 12 / 175 / 9",type:"lower"},
+    {id:"MACD",label:"MACD 97 / 74 / 175",type:"lower"},
     {id:"STOCH",label:"Stochastic",type:"lower"}
   ];
 
@@ -261,14 +260,66 @@
   let stochRsiParams=loadStochRsiParams();
 
   function loadOverlayParams(){
-    const defaults={sma:200,bb:20,deviation:2};
+    const defaults={bb:20,deviation:2};
     try{
       const value=JSON.parse(localStorage.getItem(OVERLAY_PARAMS_KEY)||"null");
       if(!value)return defaults;
-      return {sma:Math.max(2,Math.min(2000,Math.round(Number(value.sma)||defaults.sma))),bb:Math.max(2,Math.min(1000,Math.round(Number(value.bb)||defaults.bb))),deviation:Math.max(.1,Math.min(10,Number(value.deviation)||defaults.deviation))};
+      return {bb:Math.max(2,Math.min(1000,Math.round(Number(value.bb)||defaults.bb))),deviation:Math.max(.1,Math.min(10,Number(value.deviation)||defaults.deviation))};
     }catch{return defaults;}
   }
   let overlayParams=loadOverlayParams();
+
+  const MA_SLOT_COLORS=["#f0bd62","#6bb8ff","#c58cff","#45d6a0"];
+  const DEFAULT_MA_SLOTS=[
+    {enabled:true,type:"EMA",period:20},
+    {enabled:true,type:"EMA",period:50},
+    {enabled:true,type:"SMA",period:100},
+    {enabled:true,type:"SMA",period:200}
+  ];
+  function normalizeMaSlots(value){
+    return DEFAULT_MA_SLOTS.map((fallback,index)=>{
+      const item=Array.isArray(value)?value[index]:null;
+      const period=Number(item?.period);
+      return {
+        enabled:item?.enabled===undefined?fallback.enabled:Boolean(item.enabled),
+        type:item?.type==="SMA"?"SMA":"EMA",
+        period:Number.isFinite(period)?Math.max(2,Math.min(2000,Math.round(period))):fallback.period
+      };
+    });
+  }
+  function loadMaSlots(){
+    try{return normalizeMaSlots(JSON.parse(localStorage.getItem(MA_SLOTS_KEY)||"null"));}
+    catch{return normalizeMaSlots(null);}
+  }
+  let maSlots=loadMaSlots();
+  function saveMaSlots(){
+    try{localStorage.setItem(MA_SLOTS_KEY,JSON.stringify(maSlots));}catch{}
+  }
+  function renderMovingAverageControls(){
+    maSlots.forEach((slot,index)=>{
+      const n=index+1;
+      const enabled=$("maSlot"+n+"Enabled"),type=$("maSlot"+n+"Type"),period=$("maSlot"+n+"Period");
+      if(enabled)enabled.checked=slot.enabled;
+      if(type)type.value=slot.type;
+      if(period)period.value=slot.period;
+    });
+  }
+  function applyMovingAverageParams(){
+    const next=[];
+    for(let index=0;index<4;index++){
+      const n=index+1;
+      const type=$("maSlot"+n+"Type")?.value;
+      const period=Math.round(Number($("maSlot"+n+"Period")?.value));
+      const enabled=Boolean($("maSlot"+n+"Enabled")?.checked);
+      if(!["EMA","SMA"].includes(type)||!Number.isInteger(period)||period<2||period>2000){
+        toast("Her hareketli ortalama EMA/SMA olmalı ve periyodu 2–2000 arasında olmalı.");
+        return;
+      }
+      next.push({enabled,type,period});
+    }
+    maSlots=next;saveMaSlots();renderStudies();renderStudyChips();
+    toast("Dört hareketli ortalama ayarı kaydedildi.");
+  }
 
     let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null,activeQuoteTimer=null,activeQuoteBusy=false;
   const twelveDataLiveQuotes=new Map();
@@ -397,7 +448,7 @@
   }
 
   function loadStudies(symbol){
-    const defaults=["EMA20","EMA50","STOCHRSI","MACD","SMA200","BB"];
+    const defaults=["STOCHRSI","MACD","BB"];
     try{
       const storageKey="bybora_studies_"+symbol;
       const value=JSON.parse(localStorage.getItem(storageKey)||"null");
@@ -413,7 +464,6 @@
       let overlayMigrated=[];try{overlayMigrated=JSON.parse(localStorage.getItem(OVERLAY_STUDY_MIGRATION_KEY)||"[]");}catch{}
       if(!Array.isArray(overlayMigrated))overlayMigrated=[];
       if(!overlayMigrated.includes(symbol)){
-        if(!selected.includes("SMA200"))selected.push("SMA200");
         if(!selected.includes("BB"))selected.push("BB");
         localStorage.setItem(storageKey,JSON.stringify(selected));
         overlayMigrated.push(symbol);localStorage.setItem(OVERLAY_STUDY_MIGRATION_KEY,JSON.stringify(overlayMigrated));
@@ -469,6 +519,28 @@
 
   function rangeStorageKey(symbol = activeSymbol, interval = activeInterval) {
     return "bybora_visible_range_" + symbol + "_" + interval;
+  }
+
+  function migrateChartViewportOnce(){
+    try{
+      if(localStorage.getItem(CHART_VIEWPORT_MIGRATION_KEY)==="1")return;
+      const keys=[];
+      for(let index=0;index<localStorage.length;index++){
+        const key=localStorage.key(index);
+        if(key&&key.startsWith("bybora_visible_range_"))keys.push(key);
+      }
+      keys.forEach(key=>localStorage.removeItem(key));
+      localStorage.setItem(CHART_VIEWPORT_MIGRATION_KEY,"1");
+    }catch{}
+  }
+
+  const DEFAULT_VISIBLE_CANDLES=100;
+  function setDefaultChartViewport(targetChart,data,visibleBars=DEFAULT_VISIBLE_CANDLES){
+    if(!targetChart||!Array.isArray(data)||!data.length)return false;
+    const last=data.length-1;
+    const from=Math.max(0,last-Math.min(data.length,visibleBars)+1);
+    try{targetChart.timeScale().setVisibleLogicalRange({from,to:last});return true;}
+    catch{return false;}
   }
 
   function readSavedRange(symbol = activeSymbol, interval = activeInterval) {
@@ -733,10 +805,10 @@
         vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},
         horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}
       },
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:68,scaleMargins:{top:.15,bottom:.18}},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:60,scaleMargins:{top:.08,bottom:.10}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
-        rightOffset:0,barSpacing:7,minBarSpacing:.5,fixLeftEdge:false
+        rightOffset:0,barSpacing:8.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
       },
       localization:{locale:"tr-TR"}
     });
@@ -1198,7 +1270,6 @@
   function studyTitle(id){
     if(id==="MACD")return "MACD ("+macdParams.fast+","+macdParams.slow+","+macdParams.signal+")";
     if(id==="STOCHRSI")return "Stoch RSI ("+stochRsiParams.rsi+","+stochRsiParams.stoch+","+stochRsiParams.k+","+stochRsiParams.d+")";
-    if(id==="SMA200")return "SMA ("+overlayParams.sma+")";
     if(id==="BB")return "BB ("+overlayParams.bb+", "+overlayParams.deviation+")";
     return studies.find(s=>s.id===id)?.label||id;
   }
@@ -1245,12 +1316,11 @@
     renderStudies();toast("Stoch RSI ayarları kaydedildi: "+rsiPeriod+"/"+stochPeriod+"/"+smoothK+"/"+smoothD);
   }
   function applyOverlayParams(){
-    const smaPeriod=Math.round(Number($("smaPeriod").value)),bbPeriod=Math.round(Number($("bbPeriod").value)),deviation=Number($("bbDeviation").value);
-    if(!Number.isInteger(smaPeriod)||smaPeriod<2||smaPeriod>2000||!Number.isInteger(bbPeriod)||bbPeriod<2||bbPeriod>1000||!Number.isFinite(deviation)||deviation<.1||deviation>10){toast("SMA 2–2000, BB periyodu 2–1000 ve sapma 0,1–10 aralığında olmalı.");return;}
-    overlayParams={sma:smaPeriod,bb:bbPeriod,deviation};try{localStorage.setItem(OVERLAY_PARAMS_KEY,JSON.stringify(overlayParams));}catch{}
-    if(!activeStudies.includes("SMA200"))activeStudies.push("SMA200");
+    const bbPeriod=Math.round(Number($("bbPeriod").value)),deviation=Number($("bbDeviation").value);
+    if(!Number.isInteger(bbPeriod)||bbPeriod<2||bbPeriod>1000||!Number.isFinite(deviation)||deviation<.1||deviation>10){toast("BB periyodu 2–1000 ve sapma 0,1–10 aralığında olmalı.");return;}
+    overlayParams={bb:bbPeriod,deviation};try{localStorage.setItem(OVERLAY_PARAMS_KEY,JSON.stringify(overlayParams));}catch{}
     if(!activeStudies.includes("BB"))activeStudies.push("BB");
-    saveStudies();renderStudies();toast("SMA "+smaPeriod+" · Bollinger "+bbPeriod+"/"+deviation+" ayarları kaydedildi.");
+    saveStudies();renderStudies();toast("Bollinger "+bbPeriod+"/"+deviation+" ayarları kaydedildi.");
   }
   function applyMacdParams(){
     const fast=Math.round(Number($("macdFast").value)),slow=Math.round(Number($("macdSlow").value)),signal=Math.round(Number($("macdSignal").value));
@@ -1275,9 +1345,12 @@
     if (!chart || !bars.length) return;
     clearOverlaySeries();
     const close = bars;
-    if (activeStudies.includes("EMA20")) addOverlayLine(ema(close,20),"#f0bd62","EMA 20");
-    if (activeStudies.includes("EMA50")) addOverlayLine(ema(close,50),"#6bb8ff","EMA 50");
-    if (activeStudies.includes("SMA200")) addOverlayLine(sma(close,overlayParams.sma),"#c58cff","SMA "+overlayParams.sma);
+    maSlots.forEach((slot,index)=>{
+      if(!slot.enabled)return;
+      const name=slot.type+" "+slot.period;
+      const points=slot.type==="EMA"?ema(close,slot.period):sma(close,slot.period);
+      addOverlayLine(points,MA_SLOT_COLORS[index],name,1.8);
+    });
     if (activeStudies.includes("BB")) {
       const bb=bollinger(close,overlayParams.bb,overlayParams.deviation);
       addOverlayLine(bb.upper,"rgba(132,157,190,.8)","BB Upper",1);
@@ -1349,14 +1422,25 @@
 
   function renderStudyChips() {
     document.querySelectorAll("[data-study]").forEach(button=>button.classList.toggle("active",activeStudies.includes(button.dataset.study)));
-    const smaChip=document.querySelector('[data-study="SMA200"] span');if(smaChip)smaChip.textContent=String(overlayParams.sma);
     const bbChip=document.querySelector('[data-study="BB"] span');if(bbChip)bbChip.textContent=overlayParams.bb+"/"+overlayParams.deviation;
     const macdChip=document.querySelector('[data-study="MACD"] span');if(macdChip)macdChip.textContent=macdParams.fast+"/"+macdParams.slow+"/"+macdParams.signal;
     const stochChip=document.querySelector('[data-study="STOCHRSI"] span');if(stochChip)stochChip.textContent=stochRsiParams.rsi+"/"+stochRsiParams.stoch+"/"+stochRsiParams.k+"/"+stochRsiParams.d;
     const host=$("activeStudyList");host.innerHTML="";
-    if (!activeStudies.length) {
+    if (!activeStudies.length&&!maSlots.some(slot=>slot.enabled)) {
       const span=document.createElement("span");span.className="subtle-copy";span.textContent="Henüz gösterge eklenmedi.";host.appendChild(span);return;
     }
+    maSlots.forEach((slot,index)=>{
+      if(!slot.enabled)return;
+      const pill=document.createElement("span");pill.className="active-study-pill";
+      pill.append(document.createTextNode(slot.type+" "+slot.period));
+      const remove=document.createElement("button");remove.type="button";remove.textContent="×";
+      remove.setAttribute("aria-label","Hareketli ortalamayı kapat");
+      remove.addEventListener("click",()=>{
+        maSlots[index]={...maSlots[index],enabled:false};saveMaSlots();
+        renderMovingAverageControls();renderStudies();renderStudyChips();
+      });
+      pill.appendChild(remove);host.appendChild(pill);
+    });
     activeStudies.forEach(id=>{
       const item=studies.find(x=>x.id===id);if(!item)return;
       const pill=document.createElement("span");pill.className="active-study-pill";pill.append(document.createTextNode(studyTitle(id)));
@@ -1645,12 +1729,12 @@
     if(!bars.length)return;
     const last=bars[bars.length-1];
     const updateOverlay=(title,points)=>{
-      const point=points[points.length-1],series=overlaySeries.find(item=>item._byboraTitle===title);
-      if(point&&series){try{series.update(point);}catch{}}
+      const point=points[points.length-1],series=overlaySeries.filter(item=>item._byboraTitle===title);
+      if(point)series.forEach(line=>{try{line.update(point);}catch{}});
     };
-    if(activeStudies.includes("EMA20"))updateOverlay("EMA 20",ema(bars,20));
-    if(activeStudies.includes("EMA50"))updateOverlay("EMA 50",ema(bars,50));
-    if(activeStudies.includes("SMA200"))updateOverlay("SMA "+overlayParams.sma,sma(bars,overlayParams.sma));
+    maSlots.forEach(slot=>{
+      if(slot.enabled)updateOverlay(slot.type+" "+slot.period,slot.type==="EMA"?ema(bars,slot.period):sma(bars,slot.period));
+    });
     if(activeStudies.includes("BB")){
       const bb=bollinger(bars,overlayParams.bb,overlayParams.deviation);
       updateOverlay("BB Upper",bb.upper);updateOverlay("BB Mid",bb.mid);updateOverlay("BB Lower",bb.lower);
@@ -2363,8 +2447,8 @@
       layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?8:10},
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:76,scaleMargins:{top:.08,bottom:.18}},
-      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:compactViewport?0:7,barSpacing:7,minBarSpacing:.5},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:60,scaleMargins:{top:.06,bottom:.12}},
+      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:8.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
       localization:{locale:"tr-TR"}
     });
     workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>{refreshWorkspacePriceScale();renderWorkspaceDrawingOverlay();});
@@ -2723,7 +2807,7 @@
           try{workspaceChart.timeScale().setVisibleLogicalRange({from:visibleFrom,to});viewportRestored=true;}catch{}
         }
       }
-      if(!viewportRestored)workspaceChart.timeScale().fitContent();
+      if(!viewportRestored)setDefaultChartViewport(workspaceChart,workspaceBars);
       // Keep every saved drawing anchor in the chart's visible time window.
       // Without this, a line crossing the viewport edge can appear as a tiny
       // fragment detached from its real endpoints on coarser intervals.
@@ -3040,7 +3124,7 @@
   function saveLayout() {
     const name=$("layoutName").value.trim();
     if (!name) {toast("Önce düzenine bir isim ver.");return;}
-    const layout={name,symbol:activeSymbol,interval:activeInterval,chartType,studies:[...activeStudies],drawings:drawingLines.map(d=>JSON.parse(JSON.stringify(({...d,_runtimeId:undefined})) ))};
+    const layout={name,symbol:activeSymbol,interval:activeInterval,chartType,studies:[...activeStudies],movingAverages:maSlots.map(slot=>({...slot})),drawings:drawingLines.map(d=>JSON.parse(JSON.stringify(({...d,_runtimeId:undefined})) ))};
     const index=layouts.findIndex(x=>x.name.toLocaleLowerCase("tr-TR")===name.toLocaleLowerCase("tr-TR"));
     if (index>=0) layouts[index]=layout;else layouts.unshift(layout);
     layouts=layouts.slice(0,40);saveLayouts();renderLayouts();toast("Grafik düzeni kaydedildi.");
@@ -3054,6 +3138,7 @@
     activeInterval=layout.interval;
     chartType=layout.chartType;
     activeStudies=[...layout.studies];
+    if(Array.isArray(layout.movingAverages)){maSlots=normalizeMaSlots(layout.movingAverages);saveMaSlots();renderMovingAverageControls();}
     drawingLines=Array.isArray(layout.drawings)?layout.drawings:[];
     saveStudies();saveDrawings();
     document.querySelectorAll("#timeframes button").forEach(b=>b.classList.toggle("active",b.dataset.interval===activeInterval));
@@ -3169,7 +3254,7 @@
           try{chart.timeScale().setVisibleLogicalRange(savedLogicalRange);}catch{}
         }
       }else{
-        chart.timeScale().fitContent();
+        setDefaultChartViewport(chart,bars);
         saveVisibleTimeRange(chart.timeScale().getVisibleRange());
       }
       const alignedRange=chart.timeScale().getVisibleLogicalRange();
@@ -3239,7 +3324,10 @@
       // Match a double-click on the right price scale: reset vertical autoscaling
       // without fitting the entire candle history into the horizontal viewport.
       chart.priceScale("right").applyOptions({autoScale:true});
-      chart.timeScale().scrollToRealTime();
+      setDefaultChartViewport(chart,bars);
+      saveVisibleTimeRange(chart.timeScale().getVisibleRange());
+      const range=chart.timeScale().getVisibleLogicalRange();
+      if(range)syncRawChartRanges(chart,range);
       updateMarketRangeLevels();
     }catch(error){
       console.warn("Grafik ölçeği sıfırlanamadı:",error);
@@ -3367,6 +3455,7 @@
     $("createPriceAlert").addEventListener("click",createPriceAlert);
     $("enableAlertNotifications").addEventListener("click",requestAlertNotifications);
     document.querySelectorAll("[data-study]").forEach(b=>b.addEventListener("click",()=>toggleStudy(b.dataset.study)));
+    $("applyMaSlots").addEventListener("click",applyMovingAverageParams);
     document.querySelectorAll("[data-deck]").forEach(b=>b.addEventListener("click",()=>{
       const deck=b.dataset.deck;
       document.querySelectorAll("[data-deck]").forEach(x=>x.classList.toggle("active",x===b));
@@ -3429,9 +3518,13 @@
     $("closeSidebar").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
     $("sidebarScrim").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
     $("fullscreenButton").addEventListener("click",()=>{
+      const visibleRange=chart?chart.timeScale().getVisibleRange():null;
       $("chartWorkspace").classList.toggle("expanded");
       $("chartContainer").style.height=$("chartWorkspace").classList.contains("expanded")?"72vh":"";
-      if(chart){setTimeout(()=>chart.timeScale().fitContent(),100);}
+      if(chart){setTimeout(()=>{
+        try{if(visibleRange)chart.timeScale().setVisibleRange(visibleRange);else setDefaultChartViewport(chart,bars);}
+        catch{}
+      },120);}
     });
     $("chartContainer").addEventListener("click",()=>{});
   }
@@ -3708,6 +3801,7 @@
   }
 
   function init() {
+    migrateChartViewportOnce();
     bindEvents();
     hideMessage();
     setStatus("","idle");
@@ -3723,6 +3817,7 @@
     window.handleWorkspaceImport=handleWorkspaceImport;
     updateWatchlist();
     renderLayouts();
+    renderMovingAverageControls();
     renderStudyChips();
     $("macdFast").value=macdParams.fast;
     $("macdSlow").value=macdParams.slow;
@@ -3731,7 +3826,6 @@
     $("stochRsiWindow").value=stochRsiParams.stoch;
     $("stochRsiK").value=stochRsiParams.k;
     $("stochRsiD").value=stochRsiParams.d;
-    $("smaPeriod").value=overlayParams.sma;
     $("bbPeriod").value=overlayParams.bb;
     $("bbDeviation").value=overlayParams.deviation;
     const key=getIstfinKey();
