@@ -11,6 +11,43 @@
     homeAdv: 2.3, consistency: 72
   };
 
+  // 2026-27 strength snapshot, data through 2026-12-08.
+  // Pascal Institute opponent-adjusted ratings: 100 = league average.
+  // Converted to the model's 112-point neutral baseline.
+  const NBA_RATING_DATA = {
+    "Atlanta Hawks": {overall:102.2, offense:99.4, defense:102.8},
+    "Boston Celtics": {overall:105.7, offense:101.3, defense:104.4},
+    "Brooklyn Nets": {overall:94.7, offense:98.0, defense:96.6},
+    "Charlotte Hornets": {overall:97.0, offense:97.6, defense:99.4},
+    "Chicago Bulls": {overall:95.8, offense:98.5, defense:97.3},
+    "Cleveland Cavaliers": {overall:99.8, offense:102.0, defense:97.8},
+    "Dallas Mavericks": {overall:98.9, offense:99.1, defense:99.8},
+    "Denver Nuggets": {overall:100.9, offense:102.1, defense:98.7},
+    "Detroit Pistons": {overall:103.9, offense:100.0, defense:103.9},
+    "Golden State Warriors": {overall:99.4, offense:98.9, defense:100.5},
+    "Houston Rockets": {overall:105.9, offense:104.7, defense:101.2},
+    "Indiana Pacers": {overall:98.2, offense:99.0, defense:99.2},
+    "LA Clippers": {overall:98.1, offense:99.1, defense:99.0},
+    "Los Angeles Lakers": {overall:103.1, offense:102.5, defense:100.6},
+    "Memphis Grizzlies": {overall:102.2, offense:101.3, defense:100.9},
+    "Miami Heat": {overall:100.4, offense:101.8, defense:98.5},
+    "Milwaukee Bucks": {overall:94.5, offense:98.3, defense:96.2},
+    "Minnesota Timberwolves": {overall:105.2, offense:100.6, defense:104.6},
+    "New Orleans Pelicans": {overall:95.7, offense:98.7, defense:97.0},
+    "New York Knicks": {overall:102.3, offense:100.2, defense:102.1},
+    "Oklahoma City Thunder": {overall:102.7, offense:100.6, defense:102.1},
+    "Orlando Magic": {overall:99.7, offense:99.1, defense:100.6},
+    "Philadelphia 76ers": {overall:100.4, offense:100.4, defense:100.0},
+    "Phoenix Suns": {overall:99.3, offense:99.8, defense:99.6},
+    "Portland Trail Blazers": {overall:104.2, offense:101.1, defense:103.1},
+    "Sacramento Kings": {overall:92.5, offense:96.3, defense:96.2},
+    "San Antonio Spurs": {overall:106.7, offense:103.7, defense:103.1},
+    "Toronto Raptors": {overall:100.8, offense:100.9, defense:99.9},
+    "Utah Jazz": {overall:96.6, offense:97.7, defense:98.9},
+    "Washington Wizards": {overall:94.3, offense:98.0, defense:96.3}
+  };
+  const NBA_SNAPSHOT_VERSION = "2026-12-08";
+
   const pools = {
     nba: [
       "Atlanta Hawks","Boston Celtics","Brooklyn Nets","Charlotte Hornets","Chicago Bulls",
@@ -52,8 +89,30 @@
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(loadedProfiles)); } catch (_) {}
   }
   function getProfile(name) {
-    if (!loadedProfiles[name]) loadedProfiles[name] = Object.assign({}, DEFAULT_PROFILE);
-    return Object.assign({}, DEFAULT_PROFILE, loadedProfiles[name]);
+    const saved = loadedProfiles[name] || null;
+    const row = activeLeague === "nba" ? NBA_RATING_DATA[name] : null;
+    const baseline = Object.assign({}, DEFAULT_PROFILE);
+    if (row) {
+      baseline.rating = clamp(1500 + (row.overall - 100) * 8, 1300, 1800);
+      baseline.offense = clamp(112 + (row.offense - 100), 95, 130);
+      baseline.defense = clamp(112 + (row.defense - 100), 95, 130);
+    }
+    if (!saved) {
+      loadedProfiles[name] = Object.assign({}, baseline, row ? {_nbaSnapshotVersion:NBA_SNAPSHOT_VERSION} : {});
+      saveProfiles();
+      return baseline;
+    }
+    if (row && saved._nbaSnapshotVersion !== NBA_SNAPSHOT_VERSION) {
+      // Preserve values changed by the user while replacing untouched generic defaults.
+      const userEdits = {};
+      for (const key of Object.keys(DEFAULT_PROFILE)) {
+        if (Number(saved[key]) !== Number(DEFAULT_PROFILE[key])) userEdits[key] = saved[key];
+      }
+      loadedProfiles[name] = Object.assign({}, baseline, userEdits, {_nbaSnapshotVersion:NBA_SNAPSHOT_VERSION});
+      saveProfiles();
+      return Object.assign({}, baseline, userEdits);
+    }
+    return Object.assign({}, baseline, saved);
   }
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
   function normal() {
@@ -106,13 +165,13 @@
           '<details><summary>Ev sahibi profilini düzenle</summary><div id="bbHomeProfile" class="bb-profile-grid"></div></details>' +
           '<details><summary>Deplasman profilini düzenle</summary><div id="bbAwayProfile" class="bb-profile-grid"></div></details>' +
         '</div>' +
-        '<div class="bb-action-row"><p id="bbModelNote" class="muted small">Başlangıç profilleri nötr ve düzenlenebilir parametrelerdir; güncel sezon istatistiği, sakatlık veya ilk beş verisi olarak sunulmaz.</p><button id="bbSimulate" class="button primary">NBA / BASKETBOL MAÇINI SİMÜLE ET <span>→</span></button></div>' +
+        '<div class="bb-action-row"><p id="bbModelNote" class="muted small">NBA profilleri 2026-27 takım rating verileriyle başlar (<a href="https://www.pascalinitiative.com/nba/ratings/" target="_blank" rel="noopener">8 Aralık 2026 snapshot</a>). EuroLeague / BSL profilleri örnektir; oyuncu kadrosu ve sakatlık verisi bağlı değildir.</p><button id="bbSimulate" class="button primary">NBA / BASKETBOL MAÇINI SİMÜLE ET <span>→</span></button></div>' +
       '</section>' +
       '<section id="bbResults" class="bb-results" hidden>' +
         '<div class="bb-results-head"><div><span class="kicker">BASKETBOL SİMÜLASYON RAPORU</span><h2 id="bbResultTitle">Ev sahibi — Deplasman</h2><p id="bbResultMeta" class="muted small">20.000 sanal maç</p></div><button id="bbRerun" class="button subtle">↻ Yeniden çalıştır</button></div>' +
         '<div class="bb-result-cards">' +
           '<article class="panel bb-result-card"><span class="card-kicker">GALİBİYET OLASILIĞI</span><div class="bb-win-row"><div><strong id="bbHomeWin">—</strong><span id="bbHomeLabel">EV SAHİBİ</span></div><div><strong id="bbAwayWin">—</strong><span id="bbAwayLabel">DEPLASMAN</span></div></div><div class="bb-prob-bar"><i id="bbHomeBar"></i><i id="bbAwayBar"></i></div><p id="bbFavorite" class="bb-favorite"></p></article>' +
-          '<article class="panel bb-result-card"><span class="card-kicker">BEKLENEN MAÇ SKORU</span><div class="bb-score"><strong id="bbExpectedScore">—</strong><span id="bbExpectedTotal">Toplam —</span></div><div class="bb-mini-stats"><div><span>İLK YARI</span><b id="bbHalfScore">—</b></div><div><span>1. ÇEYREK</span><b id="bbQ1Score">—</b></div><div><span>EV SAHİBİ FARKI</span><b id="bbMargin">—</b></div></div></article>' +
+          '<article class="panel bb-result-card"><span class="card-kicker">BEKLENEN MAÇ SKORU</span><div class="bb-score"><strong id="bbSampleScore">—</strong><span id="bbSampleLabel">Tek maç örneği</span></div><div class="bb-expected-average">20.000 maç ortalaması: <b id="bbExpectedScore">—</b> <span id="bbExpectedTotal">Toplam —</span></div><div class="bb-mini-stats"><div><span>İLK YARI ORT.</span><b id="bbHalfScore">—</b></div><div><span>1. ÇEYREK ORT.</span><b id="bbQ1Score">—</b></div><div><span>ORT. SAYI FARKI</span><b id="bbMargin">—</b></div></div></article>' +
         '</div>' +
         '<article class="panel bb-market-prob"><div class="section-head"><div><span class="kicker">MAÇ PAZARLARI</span><h3>Model olasılıkları</h3></div><span class="muted small">Örnek çizgiler</span></div><div id="bbMarketRows" class="bb-market-rows"></div></article>' +
         '<article class="panel bb-stats-panel"><div class="section-head"><div><span class="kicker">TAHMİNİ İSTATİSTİKLER</span><h3>Simülasyon ortalamaları</h3></div></div><div id="bbStats" class="bb-stats-grid"></div></article>' +
@@ -344,6 +403,7 @@
     const n = SIM_COUNT;
     lastSimulation = {
       home:homeName, away:awayName, games:games, total:n,
+      sampledGame:games[Math.floor(Math.random() * games.length)],
       pHome:totals.homeWin/n, pAway:totals.awayWin/n,
       meanHome:totals.home/n, meanAway:totals.away/n,
       meanHalfHome:totals.homeHalf/n, meanHalfAway:totals.awayHalf/n,
@@ -380,8 +440,11 @@
     element("bbHomeBar").style.width = percent(r.pHome);
     element("bbAwayBar").style.width = percent(r.pAway);
     element("bbFavorite").textContent = r.pHome > r.pAway ? r.home + " modelde daha yüksek galibiyet olasılığına sahip." : r.away + " modelde daha yüksek galibiyet olasılığına sahip.";
+    const sample = r.sampledGame;
+    element("bbSampleScore").textContent = sample.h + " – " + sample.a;
+    element("bbSampleLabel").textContent = "Tek maç örneği" + (sample.overtime ? " · " + sample.overtime + " uzatma" : "");
     element("bbExpectedScore").textContent = r.meanHome.toFixed(1) + " – " + r.meanAway.toFixed(1);
-    element("bbExpectedTotal").textContent = "Beklenen toplam: " + (r.meanHome + r.meanAway).toFixed(1) + " sayı";
+    element("bbExpectedTotal").textContent = "Toplam ortalama: " + (r.meanHome + r.meanAway).toFixed(1);
     element("bbHalfScore").textContent = r.meanHalfHome.toFixed(1) + " – " + r.meanHalfAway.toFixed(1);
     element("bbQ1Score").textContent = r.meanQ1Home.toFixed(1) + " – " + r.meanQ1Away.toFixed(1);
     element("bbMargin").textContent = (r.meanHome-r.meanAway>=0?"+":"") + (r.meanHome-r.meanAway).toFixed(1);
