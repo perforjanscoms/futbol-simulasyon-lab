@@ -1626,3 +1626,22 @@ html,body,.app-shell{background:#05070b!important}
   }
   .quote-volume b,.quote-volume span{font-size:6.3px!important;line-height:1.1!important}
 }
+
+
+/* PR29: slightly wider candles and a small left inset for both control rows. */
+.chart-toolbar .timeframe-group{
+  padding-left:7px!important;
+  box-sizing:border-box!important;
+}
+.chart-mode-row>.chart-mode-tabs{
+  padding-left:7px!important;
+  box-sizing:border-box!important;
+}
+
+/* PR29: enlarge only the 24h high/low figures, not their labels. */
+.quote-high b{font-size:10.5px!important}
+.quote-extremes b{font-size:10px!important}
+@media(max-width:760px){
+  .quote-high b{font-size:7.7px!important}
+  .quote-extremes b{font-size:7.2px!important}
+}
