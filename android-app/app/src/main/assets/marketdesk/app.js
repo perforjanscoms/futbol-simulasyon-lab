@@ -805,7 +805,7 @@
         vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},
         horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}
       },
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.12,bottom:.10}},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.04,bottom:.05}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
         rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
@@ -1163,9 +1163,9 @@
     if (volumeSeries) { chart.removeSeries(volumeSeries); volumeSeries = null; }
     if (chartType === "candles") {
       candleSeries = chart.addSeries(L.CandlestickSeries,{
-        upColor:"#28cda0",downColor:"#f06479",
-        borderUpColor:"#28cda0",borderDownColor:"#f06479",
-        wickUpColor:"#28cda0",wickDownColor:"#f06479",
+        upColor:"#169b78",downColor:"#d94f64",
+        borderUpColor:"#0e8065",borderDownColor:"#b93f54",
+        wickUpColor:"#0e8065",wickDownColor:"#b93f54",
         priceFormat:chartPriceFormat,priceLineVisible:true,lastValueVisible:true
       });
     } else {
@@ -2447,7 +2447,7 @@
       layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?9:11},
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.10,bottom:.12}},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.04,bottom:.05}},
       timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
       localization:{locale:"tr-TR"}
     });
@@ -2486,7 +2486,7 @@
     };
     workspacePriceSeries=workspaceChart.addSeries(workspaceChartType==="candles"?L.CandlestickSeries:L.LineSeries,
       workspaceChartType==="candles"
-      ?{upColor:"#28cda0",downColor:"#f06479",borderUpColor:"#28cda0",borderDownColor:"#f06479",wickUpColor:"#28cda0",wickDownColor:"#f06479",priceFormat,priceLineVisible:true,lastValueVisible:true,autoscaleInfoProvider:drawingAwareAutoscale}
+      ?{upColor:"#169b78",downColor:"#d94f64",borderUpColor:"#0e8065",borderDownColor:"#b93f54",wickUpColor:"#0e8065",wickDownColor:"#b93f54",priceFormat,priceLineVisible:true,lastValueVisible:true,autoscaleInfoProvider:drawingAwareAutoscale}
       :{color:"#55c9e8",lineWidth:2,priceFormat,priceLineVisible:true,lastValueVisible:true,crosshairMarkerVisible:true,autoscaleInfoProvider:drawingAwareAutoscale});
     if(workspaceChartType==="candles")workspacePriceSeries.setData(workspaceBars);
     else workspacePriceSeries.setData(workspaceBars.map(b=>({time:b.time,value:b.close})));
