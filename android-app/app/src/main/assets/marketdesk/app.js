@@ -152,10 +152,10 @@
   let macdParams=loadMacdParams();
 
   function loadStochRsiParams(){
-    const defaults={rsi:125,stoch:54,k:4,d:324};
+    const defaults={rsi:14,stoch:14,k:3,d:3};
     try{
       const value=JSON.parse(localStorage.getItem(STOCH_RSI_KEY)||"null");
-      const oldDefaults=!value||(Number(value.rsi)===14&&Number(value.stoch)===14&&Number(value.k)===3&&Number(value.d)===3);
+      const oldDefaults=!value||(Number(value.rsi)===125&&Number(value.stoch)===54&&Number(value.k)===4&&Number(value.d)===324);
       if(oldDefaults){localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));return defaults;}
       const bounded=(v,min,max,fallback)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(v))?Number(v):fallback)));
       return {rsi:bounded(value.rsi,2,500,defaults.rsi),stoch:bounded(value.stoch,2,500,defaults.stoch),k:bounded(value.k,1,200,defaults.k),d:bounded(value.d,1,500,defaults.d)};
