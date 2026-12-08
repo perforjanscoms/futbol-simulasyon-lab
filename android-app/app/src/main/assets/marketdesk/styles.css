@@ -1795,3 +1795,24 @@ html,body,.app-shell{background:#05070b!important}
     max-height:640px!important;
   }
 }
+
+
+/* PR35: small chart reduction and more compact 24h high/low figures. */
+@media(max-width:760px){
+  .chart-container{
+    height:40vh!important;
+    min-height:240px!important;
+    max-height:410px!important;
+  }
+  .quote-high b{font-size:10.5px!important}
+  .quote-extremes b{font-size:10px!important}
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(54vh,630px)!important;
+    min-height:324px!important;
+    max-height:630px!important;
+  }
+  .quote-high b{font-size:11.5px!important}
+  .quote-extremes b{font-size:11px!important}
+}
