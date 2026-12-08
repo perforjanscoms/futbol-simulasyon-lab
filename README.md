@@ -71,3 +71,12 @@ Basketbol çıktıları varsayımlara dayalı istatistiksel senaryolardır; kesi
 
 - `basketball.js`: basketbol simülasyon motoru, takım profilleri, oran analizi ve sanal kupon geçmişi
 - `basketball.css`: basketbol ve bahis modüllerinin masaüstü/mobil arayüzü
+
+
+### NBA takım ratingleri ve tek maç skoru düzeltmesi · 9 Aralık 2026
+
+- NBA'deki 30 takım için takım başına aynı nötr profil yerine ayrı başlangıç hücum, savunma ve güç ratingleri tanımlandı. Başlangıç snapshot'ı 2026-27 sezonu için 8 Aralık 2026 tarihine kadar yayımlanan Pascal Institute rating tablosuna dayanır: https://www.pascalinitiative.com/nba/ratings/
+- Rating kaynağı 100'ü lig ortalaması kabul eden rakip ayarlı hücum/savunma ve genel rating değerlerini yayımlar. Uygulama bu değerleri kendi sayı simülasyonu ölçeğine dönüştürür. Resmî NBA.com takım hücum/savunma rating sayfası ayrıca sezon içi takım verilerini gösterir: https://www.nba.com/stats/teams/offense-and-defense-ratings
+- Kullanıcının daha önce değiştirdiği takım profili değerleri, varsayılan nötr değerlerden farklıysa sezon snapshot'ına geçiş sırasında korunur. Kullanıcı takım profilini sonradan dilediği gibi düzenlemeye devam edebilir.
+- Sonuç kartı artık her çalıştırmada Monte Carlo havuzundan rastgele seçilmiş tek bir sanal maç skorunu gösterir. 20.000 simülasyonun beklenen ortalama skoru ayrı bir satırda kalır; bu nedenle ortalama skorun her çalıştırmada çok az değişmesi tek maç sonucunun sabit olduğu anlamına gelmez.
+- Bu snapshot oyuncu kadrosu, sakatlık, ilk beş veya canlı oran verisi değildir. EuroLeague ve Türkiye BSL ekipleri örnek başlangıç profilleri olarak kalır.
