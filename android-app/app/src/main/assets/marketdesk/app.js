@@ -9,16 +9,23 @@
   const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart";
   const ISTFIN = "https://api.istfin.com/v1";
   const ISTFIN_KEY = "bybora_istfin_key_v1";
+  const TWELVE_DATA_KEY = "bybora_twelvedata_key_v1";
+  const TWELVE_DATA_WS = "wss://ws.twelvedata.com/v1/quotes/price";
+  const BIQUOTE_HUB = "https://biquote.io/hubs/tick";
+  const BIQUOTE_SIGNALR_CDN = "https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js";
   const MACD_KEY = "bybora_macd_params_v1";
   const MACD_MIGRATION_KEY = "bybora_macd175_migrated_symbols_v1";
   const STUDY_MIGRATION_KEY = "bybora_study_catalog_migrated_v2";
   const OVERLAY_STUDY_MIGRATION_KEY = "bybora_sma_bb_default_migrated_v1";
   const STOCH_RSI_KEY = "bybora_stochrsi_params_v1";
+  const STOCH_RSI_1433_MIGRATION_KEY = "bybora_stochrsi_1433_migrated_v1";
   const OVERLAY_PARAMS_KEY = "bybora_overlay_params_v1";
   const MARKET_CATALOG_KEY = "bybora_market_catalogs_v2";
   const MARKET_CATALOG_TTL = 12 * 60 * 60 * 1000;
   const ALERTS_KEY = "bybora_price_alerts_v1";
   const WATCH_KEY = "bybora_watchlist_v3";
+  const WATCH_ORDER_KEY = "bybora_watchlist_order_controls_v1";
+  const WATCH_QUOTE_CACHE_KEY = "bybora_watch_quotes_v1";
   const WORKSPACES_KEY = "bybora_chart_workspaces_v1";
   const LAYOUT_KEY = "bybora_layouts_v3";
   const TROY_OUNCE_GRAMS = 31.1034768;
@@ -32,6 +39,7 @@
     {id:"BINANCE:DOGEUSDT", ticker:"DOGEUSDT", name:"Dogecoin / Tether", exchange:"BINANCE", type:"crypto", pair:"DOGEUSDT", currency:"USDT", decimals:5},
     {id:"GOLD:GRAM_TRY", ticker:"GRAM ALTIN", name:"Gram Altın · PAXG/TRY referansı", exchange:"BINANCE", type:"gold", pair:"PAXGTRY", currency:"TRY", decimals:2},
     {id:"BIST:PETKM", ticker:"PETKM", name:"Petkim Petrokimya Holding", exchange:"BIST", type:"bist", pair:"PETKM", currency:"TRY", decimals:2},
+    {id:"BIST:TRALT", ticker:"TRALT", name:"Türk Altın İşletmeleri", exchange:"BIST", type:"bist", pair:"TRALT", currency:"TRY", decimals:2},
     {id:"BIST:XU100", ticker:"XU100", name:"BIST 100", exchange:"BIST", type:"bist", pair:"XU100", currency:"TRY", decimals:2},
     {id:"BIST:XU030", ticker:"XU030", name:"BIST 30", exchange:"BIST", type:"bist", pair:"XU030", currency:"TRY", decimals:2},
     {id:"BIST:THYAO", ticker:"THYAO", name:"Türk Hava Yolları", exchange:"BIST", type:"bist", pair:"THYAO", currency:"TRY", decimals:2},
@@ -113,16 +121,94 @@
     ["HE=F","LEAN HOGS","Yağsız Domuz Eti Vadeli","USD","commodity",2]
   ].map(([pair,ticker,name,currency,type,decimals]) => ({
     id:"YAHOO:"+pair,ticker,name,exchange:type==="forex"?"FOREX":"FUTURES",
-    type,provider:"yahoo",pair,currency,decimals
+    type,provider:"yahoo",pair,currency,decimals,
+    twelveDataSymbol:type==="forex"?pair.slice(0,6).replace(/^([A-Z]{3})([A-Z]{3})$/,"$1/$2"):undefined
   }));
   symbols.push(...yahooMarketSymbols);
   symbols.push({id:"YAHOO:BZF27.NYM",ticker:"BRENT-JAN27",name:"Brent Petrol · Ocak 2027 Vadeli (~94 USD referansı)",exchange:"NYMEX",type:"commodity",provider:"yahoo",pair:"BZF27.NYM",currency:"USD",decimals:2});
   const yahooIndexSymbols=[
-    {id:"YAHOO:^IXIC",ticker:"NASDAQ",name:"NASDAQ Composite",exchange:"NASDAQ",type:"index",provider:"yahoo",pair:"^IXIC",currency:"USD",decimals:2},
-    {id:"YAHOO:^GSPC",ticker:"SP500",name:"S&P 500",exchange:"S&P",type:"index",provider:"yahoo",pair:"^GSPC",currency:"USD",decimals:2},
-    {id:"YAHOO:DX-Y.NYB",ticker:"DXY",name:"US Dollar Index (DXY)",exchange:"ICE",type:"index",provider:"yahoo",pair:"DX-Y.NYB",currency:"USD",decimals:2}
+    {id:"YAHOO:^IXIC",ticker:"NASDAQ",name:"NASDAQ Composite",exchange:"NASDAQ",type:"index",provider:"yahoo",pair:"^IXIC",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^NDX",ticker:"NDX",name:"NASDAQ 100",exchange:"NASDAQ 100",type:"index",provider:"yahoo",pair:"^NDX",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^GSPC",ticker:"SP500",name:"S&P 500",exchange:"S&P",type:"index",provider:"yahoo",pair:"^GSPC",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^DJI",ticker:"DOW",name:"Dow Jones Industrial Average",exchange:"DOW JONES",type:"index",provider:"yahoo",pair:"^DJI",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:DX-Y.NYB",ticker:"DXY",name:"US Dollar Index (DXY)",exchange:"ICE",type:"index",provider:"yahoo",pair:"DX-Y.NYB",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^N225",ticker:"NIKKEI",name:"Nikkei 225",exchange:"NIKKEI",type:"index",provider:"yahoo",pair:"^N225",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:^TOPX",ticker:"TOPIX",name:"TOPIX",exchange:"TOKYO",type:"index",provider:"yahoo",pair:"^TOPX",currency:"JPY",decimals:2,marketGroup:"japan"},
+    {id:"YAHOO:^GDAXI",ticker:"DAX",name:"DAX 40",exchange:"XETRA",type:"index",provider:"yahoo",pair:"^GDAXI",currency:"EUR",decimals:2,marketGroup:"germany"}
   ];
   symbols.push(...yahooIndexSymbols);
+
+  const globalStockSymbols=[
+    {id:"YAHOO:AAPL",ticker:"AAPL",name:"Apple",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AAPL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AAPL"},
+    {id:"YAHOO:MSFT",ticker:"MSFT",name:"Microsoft",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"MSFT",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"MSFT"},
+    {id:"YAHOO:NVDA",ticker:"NVDA",name:"NVIDIA",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"NVDA",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"NVDA"},
+    {id:"YAHOO:AMZN",ticker:"AMZN",name:"Amazon",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AMZN",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AMZN"},
+    {id:"YAHOO:GOOGL",ticker:"GOOGL",name:"Alphabet Class A",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"GOOGL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"GOOGL"},
+    {id:"YAHOO:META",ticker:"META",name:"Meta Platforms",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"META",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"META"},
+    {id:"YAHOO:TSLA",ticker:"TSLA",name:"Tesla",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"TSLA",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"TSLA"},
+    {id:"YAHOO:AVGO",ticker:"AVGO",name:"Broadcom",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AVGO",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AVGO"},
+    {id:"YAHOO:AMD",ticker:"AMD",name:"Advanced Micro Devices",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"AMD",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"AMD"},
+    {id:"YAHOO:NFLX",ticker:"NFLX",name:"Netflix",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"NFLX",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"NFLX"},
+    {id:"YAHOO:PLTR",ticker:"PLTR",name:"Palantir",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"PLTR",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"PLTR"},
+    {id:"YAHOO:INTC",ticker:"INTC",name:"Intel",exchange:"NASDAQ",type:"stock",provider:"yahoo",pair:"INTC",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"INTC"},
+    {id:"YAHOO:ORCL",ticker:"ORCL",name:"Oracle",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"ORCL",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"ORCL"},
+    {id:"YAHOO:IBM",ticker:"IBM",name:"IBM",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"IBM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"IBM"},
+    {id:"YAHOO:JPM",ticker:"JPM",name:"JPMorgan Chase",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"JPM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"JPM"},
+    {id:"YAHOO:KO",ticker:"KO",name:"Coca-Cola",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"KO",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"KO"},
+    {id:"YAHOO:XOM",ticker:"XOM",name:"Exxon Mobil",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"XOM",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"XOM"},
+    {id:"YAHOO:DIS",ticker:"DIS",name:"Walt Disney",exchange:"NYSE",type:"stock",provider:"yahoo",pair:"DIS",currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:"DIS"},
+    {id:"YAHOO:7203.T",ticker:"7203",name:"Toyota Motor",exchange:"TSE",type:"stock",provider:"yahoo",pair:"7203.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:6758.T",ticker:"6758",name:"Sony Group",exchange:"TSE",type:"stock",provider:"yahoo",pair:"6758.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:9984.T",ticker:"9984",name:"SoftBank Group",exchange:"TSE",type:"stock",provider:"yahoo",pair:"9984.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:8306.T",ticker:"8306",name:"Mitsubishi UFJ Financial",exchange:"TSE",type:"stock",provider:"yahoo",pair:"8306.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:6501.T",ticker:"6501",name:"Hitachi",exchange:"TSE",type:"stock",provider:"yahoo",pair:"6501.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:7974.T",ticker:"7974",name:"Nintendo",exchange:"TSE",type:"stock",provider:"yahoo",pair:"7974.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:8035.T",ticker:"8035",name:"Tokyo Electron",exchange:"TSE",type:"stock",provider:"yahoo",pair:"8035.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:9432.T",ticker:"9432",name:"NTT",exchange:"TSE",type:"stock",provider:"yahoo",pair:"9432.T",currency:"JPY",decimals:0,marketGroup:"japan"},
+    {id:"YAHOO:SAP.DE",ticker:"SAP",name:"SAP SE",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"SAP.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:SIE.DE",ticker:"SIE",name:"Siemens",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"SIE.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:ALV.DE",ticker:"ALV",name:"Allianz",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"ALV.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:DTE.DE",ticker:"DTE",name:"Deutsche Telekom",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DTE.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:BMW.DE",ticker:"BMW",name:"BMW",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"BMW.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:MBG.DE",ticker:"MBG",name:"Mercedes-Benz Group",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"MBG.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:BAS.DE",ticker:"BAS",name:"BASF",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"BAS.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:ADS.DE",ticker:"ADS",name:"Adidas",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"ADS.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:IFX.DE",ticker:"IFX",name:"Infineon",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"IFX.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:DBK.DE",ticker:"DBK",name:"Deutsche Bank",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DBK.DE",currency:"EUR",decimals:2,marketGroup:"germany"}
+  ];
+  symbols.push(...globalStockSymbols);
+
+  // Expanded starter watchlist for the separate fastdesk2 app installation.
+  // Existing user-curated lists are preserved; only the old five-item starter list migrates.
+  const LEGACY_STARTER_WATCHLIST = [
+    "BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"
+  ];
+  const DEFAULT_WATCHLIST = [
+    "BINANCE:BTCUSDT",
+    "BINANCE:ETHUSDT",
+    "BINANCE:MITOUSDT",
+    "BINANCE-FUTURES:AKEUSDT",
+    "GOLD:GRAM_TRY",
+    "BIST:PETKM",
+    "BIST:TRALT",
+    "BIST:XU100",
+    "BIST:XU030",
+    "YAHOO:USDTRY=X",
+    "YAHOO:EURTRY=X",
+    "YAHOO:EURUSD=X",
+    "YAHOO:BZ=F",
+    "YAHOO:BZF27.NYM",
+    "YAHOO:SI=F",
+    "YAHOO:HG=F",
+    "YAHOO:^IXIC",
+    "YAHOO:^NDX",
+    "YAHOO:^GSPC",
+    "YAHOO:DX-Y.NYB",
+    "YAHOO:^N225",
+    "YAHOO:^GDAXI",
+    "YAHOO:AAPL",
+    "YAHOO:NVDA"
+  ];
 
   const intervals = ["1m","5m","15m","30m","1h","4h","1d","1w","1M"];
   const intervalIstfin = {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1M":"1mo"};
@@ -151,11 +237,16 @@
   let macdParams=loadMacdParams();
 
   function loadStochRsiParams(){
-    const defaults={rsi:125,stoch:54,k:4,d:324};
+    const defaults={rsi:14,stoch:14,k:3,d:3};
     try{
+      const migrated=localStorage.getItem(STOCH_RSI_1433_MIGRATION_KEY)==="1";
+      if(!migrated){
+        localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));
+        localStorage.setItem(STOCH_RSI_1433_MIGRATION_KEY,"1");
+        return defaults;
+      }
       const value=JSON.parse(localStorage.getItem(STOCH_RSI_KEY)||"null");
-      const oldDefaults=!value||(Number(value.rsi)===14&&Number(value.stoch)===14&&Number(value.k)===3&&Number(value.d)===3);
-      if(oldDefaults){localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));return defaults;}
+      if(!value){localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));return defaults;}
       const bounded=(v,min,max,fallback)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(v))?Number(v):fallback)));
       return {rsi:bounded(value.rsi,2,500,defaults.rsi),stoch:bounded(value.stoch,2,500,defaults.stoch),k:bounded(value.k,1,200,defaults.k),d:bounded(value.d,1,500,defaults.d)};
     }catch{return defaults;}
@@ -172,7 +263,17 @@
   }
   let overlayParams=loadOverlayParams();
 
-    let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null;
+    let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null,activeQuoteTimer=null,activeQuoteBusy=false;
+  const twelveDataLiveQuotes=new Map();
+  const twelveDataBaseQuotes=new Map();
+  let twelveDataSocket=null,twelveDataReconnectTimer=null,twelveDataHeartbeatTimer=null;
+  let twelveDataRetryDelay=1000,twelveDataWantedSymbols=[],twelveDataSubscriptionSignature="",twelveDataAuthFailed=false;
+  const biQuoteLiveQuotes=new Map();
+  let biQuoteConnection=null,biQuoteStartPromise=null,biQuoteSignalRPromise=null;
+  let biQuoteConnected=false,biQuoteReconnectTimer=null,biQuoteRetryDelay=2000;
+  let biQuoteWantedSymbols=[],biQuoteSubscribedSymbols=new Set();
+  const BIQUOTE_ACTIVE_SNAPSHOT_MS=1000;
+  let biQuoteSnapshotTimer=null,biQuoteSnapshotBusy=false,biQuoteSnapshotRequestedAt=0;
 
   let activeSymbol = "BINANCE:BTCUSDT";
   let activeInterval = "15m";
@@ -188,6 +289,7 @@
   let lowerCharts = [];
   let syncingTimeScales = false;
   let bars = [];
+  let stochRsiHistoryBars = [];
   let drawingLines = [];
   let drawingSeriesRuntime = [];
   let drawingMode = null;
@@ -199,10 +301,32 @@
   let priceAlerts = loadPriceAlerts();
   let alertPollBusy = false;
   let alertPollTimer = null;
+  let nativeBackgroundMonitoringActive=false;
+  let nativeNetworkOnline=null;
+  let networkRecoveryTimer=null,networkRecoveryBusy=false;
+  let lastNetworkRecoveryAt=0;
+  let nativeAlertRestoreTimer=null;
   let isLoading = false;
-  let pendingReload = false;
+  let chartRequestId = 0;
+  const marketDataCache = new Map();
+  const CHART_DATA_CACHE_TTL_MS = 90 * 1000;
+  const PERSISTENT_CHART_CACHE_PREFIX = "bybora_marketdesk_chart_cache_v1:";
+  const PERSISTENT_CHART_CACHE_INDEX_KEY = "bybora_marketdesk_chart_cache_index_v1";
+  const PERSISTENT_CHART_CACHE_MAX_ENTRIES = 8;
+  const PERSISTENT_CHART_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
   let symbolSearchTimer = null;
   let searchRequestId = 0;
+  const binanceLiveQuotes = new Map();
+  const watchQuoteCache = new Map();
+  let watchQuoteCacheSaveTimer = null;
+  let binanceMarketSocket = null;
+  let binanceWantedStreams = new Set();
+  let binanceActiveStreams = new Set();
+  let binanceSocketReconnectTimer = null;
+  let binanceSocketRotationTimer = null;
+  let binanceSocketRetryDelay = 1000;
+  let binanceSocketRequestId = 1;
+  let binanceSocketLastMessageAt = 0;
 
   function instrument(id = activeSymbol) {
     return symbols.find(s => s.id === id) || null;
@@ -227,7 +351,7 @@
       const pair=id.slice("YAHOO:".length).toUpperCase();
       if(!/^[A-Z0-9.^_-]+(=X|=F|\.NYM)$/.test(pair))return null;
       const forex=pair.endsWith("=X"),raw=forex?pair.slice(0,-2):pair;
-      const item={id,ticker:remote?.ticker||raw,name:remote?.name||(forex?raw.slice(0,3)+" / "+raw.slice(3):"Emtia · "+raw),exchange:forex?"FOREX":pair.endsWith(".NYM")?"NYMEX":"FUTURES",type:forex?"forex":"commodity",provider:"yahoo",pair,currency:forex?raw.slice(3):"USD",decimals:forex?(raw.endsWith("JPY")?3:4):2};
+      const item={id,ticker:remote?.ticker||raw,name:remote?.name||(forex?raw.slice(0,3)+" / "+raw.slice(3):"Emtia · "+raw),exchange:forex?"FOREX":pair.endsWith(".NYM")?"NYMEX":"FUTURES",type:forex?"forex":"commodity",provider:"yahoo",pair,currency:forex?raw.slice(3):"USD",decimals:forex?(raw.endsWith("JPY")?3:raw.endsWith("TRY")?4:5):2,twelveDataSymbol:forex&&raw.length===6?raw.slice(0,3)+"/"+raw.slice(3):undefined};
       symbols.push(item);return item;
     }
     if(id.startsWith("BIST:")){
@@ -241,12 +365,23 @@
   }
 
     function loadWatchlist() {
+    const makeDefaults=()=>[...new Set(DEFAULT_WATCHLIST.filter(id=>!!ensureInstrument(id)))];
     try {
-      const v = JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
-      if (!Array.isArray(v)) return ["BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"];
-      return [...new Set(v.filter(id => !!ensureInstrument(id)))];
+      const stored=JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
+      if (!Array.isArray(stored)) return makeDefaults();
+
+      // 2.3.2's starter list was only five items. Expand that untouched starter
+      // list on update, but never overwrite a list the user has personally edited.
+      const isLegacyStarter=stored.length===LEGACY_STARTER_WATCHLIST.length &&
+        LEGACY_STARTER_WATCHLIST.every((id,index)=>stored[index]===id);
+      if(isLegacyStarter){
+        const migrated=makeDefaults();
+        try{localStorage.setItem(WATCH_KEY,JSON.stringify(migrated));}catch{}
+        return migrated;
+      }
+      return [...new Set(stored.filter(id => !!ensureInstrument(id)))];
     } catch {
-      return ["BINANCE:BTCUSDT","GOLD:GRAM_TRY","BIST:PETKM","BIST:XU100","BINANCE:ETHUSDT"];
+      return makeDefaults();
     }
   }
 
@@ -337,25 +472,115 @@
     return null;
   }
 
+  function readSavedTimeRange(symbol = activeSymbol, interval = activeInterval) {
+    try {
+      const saved=JSON.parse(localStorage.getItem(rangeStorageKey(symbol,interval))||"null");
+      if(saved?.type==="time"&&Number.isFinite(saved.fromTime)&&Number.isFinite(saved.toTime)&&saved.fromTime<saved.toTime)
+        return {from:saved.fromTime,to:saved.toTime};
+    }catch{}
+    return null;
+  }
+
+  function saveVisibleTimeRange(range) {
+    if(!range||!Number.isFinite(Number(range.from))||!Number.isFinite(Number(range.to))||Number(range.from)>=Number(range.to))return;
+    try{localStorage.setItem(rangeStorageKey(),JSON.stringify({type:"time",fromTime:Number(range.from),toTime:Number(range.to)}));}catch{}
+  }
+
   function saveVisibleRange(range) {
-    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || range.from >= range.to) return;
-    try { localStorage.setItem(rangeStorageKey(), JSON.stringify(range)); } catch {}
+    if(!range||!Number.isFinite(range.from)||!Number.isFinite(range.to)||range.from>=range.to)return;
+    try{saveVisibleTimeRange(chart?.timeScale().getVisibleRange());}catch{}
+  }
+
+  function logicalRangeToTimeRange(range,data) {
+    if(!range||!Number.isFinite(range.from)||!Number.isFinite(range.to)||!Array.isArray(data)||data.length<2)return null;
+    const timeAt=index=>{
+      const last=data.length-1;
+      if(index<=0)return Number(data[0].time)+index*(Number(data[1].time)-Number(data[0].time));
+      if(index>=last)return Number(data[last].time)+(index-last)*(Number(data[last].time)-Number(data[last-1].time));
+      const left=Math.floor(index),fraction=index-left;
+      return Number(data[left].time)+(Number(data[left+1].time)-Number(data[left].time))*fraction;
+    };
+    const from=timeAt(range.from),to=timeAt(range.to);
+    return Number.isFinite(from)&&Number.isFinite(to)&&from<to?{from,to}:null;
   }
 
   function getIstfinKey() {
     try { return localStorage.getItem(ISTFIN_KEY) || ""; } catch { return ""; }
   }
+  function getTwelveDataKey() {
+    try { return localStorage.getItem(TWELVE_DATA_KEY) || ""; } catch { return ""; }
+  }
 
   function setMessage(title, text, action = false) {
     $("chartMessageTitle").textContent = title;
     $("chartMessageText").textContent = text;
-    $("chartMessageAction").hidden = !action;
-    $("chartOverlay").classList.remove("transparent");
-    $("chartOverlay").hidden = false;
+    const button=$("chartMessageAction");
+    const mode=action==="retry"?"retry":action==="reload"?"reload":"settings";
+    button.hidden = !action;
+    button.dataset.action=mode;
+    button.textContent=mode==="retry"?"YENİDEN DENE":mode==="reload"?"UYGULAMAYI YENİDEN YÜKLE":"VERİ BAĞLANTISINI AYARLA";
+    const overlay=$("chartOverlay");
+    overlay.classList.remove("transparent");
+    overlay.classList.toggle("is-loading",title==="Grafik hazırlanıyor"||title==="Grafik motoru yükleniyor");
+    overlay.hidden = false;
   }
 
   function hideMessage() {
+    $("chartOverlay").classList.remove("is-loading");
     $("chartOverlay").hidden = true;
+  }
+
+  function withTimeout(promise,timeoutMs,message) {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),timeoutMs);})
+    ]).finally(()=>clearTimeout(timer));
+  }
+
+  function persistentChartCacheStorageKey(cacheKey) {
+    return PERSISTENT_CHART_CACHE_PREFIX + encodeURIComponent(cacheKey);
+  }
+
+  function readPersistentChartCache(cacheKey) {
+    try {
+      const entry = JSON.parse(localStorage.getItem(persistentChartCacheStorageKey(cacheKey)) || "null");
+      if (!entry || !Number.isFinite(Number(entry.savedAt)) ||
+          Date.now() - Number(entry.savedAt) > PERSISTENT_CHART_CACHE_MAX_AGE_MS ||
+          !Array.isArray(entry.result?.bars) || !entry.result.bars.length) return null;
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  function writePersistentChartCache(cacheKey, result) {
+    try {
+      if (!Array.isArray(result?.bars) || !result.bars.length) return;
+      const key = persistentChartCacheStorageKey(cacheKey);
+      const entry = {
+        savedAt: Date.now(),
+        result: {
+          bars: result.bars,
+          stochWarmupBars: Array.isArray(result.stochWarmupBars) ? result.stochWarmupBars : [],
+          quote: result.quote || null,
+          source: result.source || "",
+          delay: result.delay || ""
+        }
+      };
+      localStorage.setItem(key, JSON.stringify(entry));
+      let index = JSON.parse(localStorage.getItem(PERSISTENT_CHART_CACHE_INDEX_KEY) || "[]");
+      if (!Array.isArray(index)) index = [];
+      index = index.filter(value => value !== key);
+      index.unshift(key);
+      while (index.length > PERSISTENT_CHART_CACHE_MAX_ENTRIES) {
+        const expiredKey = index.pop();
+        try { localStorage.removeItem(expiredKey); } catch {}
+      }
+      localStorage.setItem(PERSISTENT_CHART_CACHE_INDEX_KEY, JSON.stringify(index));
+    } catch {
+      // If device storage is full or unavailable, chart loading continues from the network.
+    }
   }
 
   function setStatus(text, level = "idle") {
@@ -389,11 +614,15 @@
 
   function resolveSymbol(query){
     const q=String(query||"").trim().toLocaleLowerCase("tr-TR"),compact=q.toUpperCase().replace(/\s+/g,"");
-    const direct=symbols.find(s=>s.id.toLocaleLowerCase("tr-TR")===q||s.ticker.toLocaleLowerCase("tr-TR")===q||s.name.toLocaleLowerCase("tr-TR")===q||s.pair?.toLocaleLowerCase("tr-TR")===q);
+    const direct=symbols.find(s=>s.id.toLocaleLowerCase("tr-TR")===q||s.ticker.toLocaleLowerCase("tr-TR")===q||s.name.toLocaleLowerCase("tr-TR")===q||s.pair?.toLocaleLowerCase("tr-TR")===q||s.twelveDataSymbol?.toLocaleLowerCase("tr-TR")===q);
     if(direct)return direct.id;
     const aliases={"petkim":"BIST:PETKM","petkm":"BIST:PETKM","gram altın":"GOLD:GRAM_TRY","gram altin":"GOLD:GRAM_TRY","xautryg":"GOLD:GRAM_TRY","paxgtry":"GOLD:GRAM_TRY","paxg/try":"GOLD:GRAM_TRY","gau/try":"GOLD:GRAM_TRY","xu100":"BIST:XU100","bist100":"BIST:XU100","bist 100":"BIST:XU100","bitcoin":"BINANCE:BTCUSDT","btc":"BINANCE:BTCUSDT","btc/usdt":"BINANCE:BTCUSDT","ethereum":"BINANCE:ETHUSDT","eth":"BINANCE:ETHUSDT"};
     const yahooAliases={
       "nasdaq":"YAHOO:^IXIC","nasdaq composite":"YAHOO:^IXIC","^ixic":"YAHOO:^IXIC",
+      "nasdaq 100":"YAHOO:^NDX","ndx":"YAHOO:^NDX","^ndx":"YAHOO:^NDX",
+      "dow":"YAHOO:^DJI","dow jones":"YAHOO:^DJI","^dji":"YAHOO:^DJI",
+      "nikkei":"YAHOO:^N225","nikkei 225":"YAHOO:^N225","^n225":"YAHOO:^N225",
+      "topix":"YAHOO:^TOPX","dax":"YAHOO:^GDAXI","dax 40":"YAHOO:^GDAXI","^gdaxi":"YAHOO:^GDAXI",
       "sp500":"YAHOO:^GSPC","s&p 500":"YAHOO:^GSPC","s p 500":"YAHOO:^GSPC","^gspc":"YAHOO:^GSPC",
       "dxy":"YAHOO:DX-Y.NYB","dollar index":"YAHOO:DX-Y.NYB","us dollar index":"YAHOO:DX-Y.NYB",
       "brent":"YAHOO:BZ=F","brent petrol":"YAHOO:BZ=F","uk oil":"YAHOO:BZ=F","ukoil":"YAHOO:BZ=F",
@@ -412,10 +641,13 @@
     if(match)return match.id;
     if(/^BIST:[A-Z0-9]{3,8}$/.test(compact)||/^BINANCE:[A-Z0-9]{4,24}$/.test(compact)||/^BINANCE-FUTURES:[A-Z0-9]{4,24}$/.test(compact)||/^OKX:[A-Z0-9]+-[A-Z0-9]+(-SWAP)?$/.test(compact))return compact;
     if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(compact)){const id="YAHOO:"+compact;return ensureInstrument(id)?id:null;}
-    if(/^[A-Z]{6}$/.test(compact)){
+    const forexCompact=compact.replace("/","");
+    if(/^[A-Z]{6}$/.test(forexCompact)){
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
-      if(currencies.has(compact.slice(0,3))&&currencies.has(compact.slice(3))){const id="YAHOO:"+compact+"=X";return ensureInstrument(id)?id:null;}
+      if(currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3))){const id="YAHOO:"+forexCompact+"=X";return ensureInstrument(id)?id:null;}
     }
+    if(compact==="AKEUSDT")return "BINANCE-FUTURES:AKEUSDT";
+    if(compact==="MITOUSDT")return "BINANCE:MITOUSDT";
     if(/^[A-Z0-9]{2,18}USDT$/.test(compact))return "BINANCE:"+compact;
     if(/^[A-Z0-9]{3,8}$/.test(compact))return "BIST:"+compact;
     return null;
@@ -468,7 +700,7 @@
       marketCatalogLoaded=true;
     })().finally(()=>{marketCatalogPromise=null;});return marketCatalogPromise;
   }
-  function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")).toLocaleLowerCase("tr-TR").includes(q);}
+  function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")+" "+(s.twelveDataSymbol||"")).toLocaleLowerCase("tr-TR").includes(q);}
   
 
     function createChartIfNeeded() {
@@ -476,13 +708,14 @@
     if (!window.LightweightCharts) return false;
     const L = window.LightweightCharts;
     const host = $("priceChart");
+    const compactViewport = window.matchMedia("(max-width:760px)").matches;
     chart = L.createChart(host, {
       autoSize: true,
       layout: {
-        background: {type:L.ColorType.Solid,color:"#0a1220"},
+        background: {type:L.ColorType.Solid,color:"#070a0f"},
         textColor:"#91a3ba",
         fontFamily:"DM Sans, sans-serif",
-        fontSize:10
+        fontSize:compactViewport?8:10
       },
       grid: {
         vertLines:{color:"rgba(132,157,188,.065)"},
@@ -493,10 +726,10 @@
         vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},
         horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}
       },
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,scaleMargins:{top:.08,bottom:.18}},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:68,scaleMargins:{top:.15,bottom:.18}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
-        rightOffset:7,barSpacing:7,minBarSpacing:.5,fixLeftEdge:false
+        rightOffset:0,barSpacing:7,minBarSpacing:.5,fixLeftEdge:false
       },
       localization:{locale:"tr-TR"}
     });
@@ -511,11 +744,27 @@
     return true;
   }
 
+  // All lower studies share the exact candle timestamps of the main chart.
+  // No synthetic lead-in candles or logical-index offsets: this prevents
+  // MACD/Stoch RSI from starting a few candles to the left or right.
   function syncRawChartRanges(source,range){
-    if(source!==chart||!range||syncingTimeScales)return;
+    if(!range||syncingTimeScales)return;
     syncingTimeScales=true;
-    try{lowerCharts.forEach(target=>{try{target.timeScale().setVisibleLogicalRange({from:range.from,to:range.to});}catch{}});}
-    finally{syncingTimeScales=false;}
+    try{
+      [chart,...lowerCharts].filter(target=>target&&target!==source).forEach(target=>{
+        try{target.timeScale().setVisibleLogicalRange({from:range.from,to:range.to});}catch{}
+      });
+    }finally{syncingTimeScales=false;}
+  }
+  function alignStudyToMainCandles(points,fallback=50){
+    if(!bars.length)return [];
+    const byTime=new Map((Array.isArray(points)?points:[]).map(point=>[Number(point.time),point]));
+    const fallbackPoint=typeof fallback==="object"&&fallback!==null?fallback:{value:fallback};
+    return bars.map(bar=>{
+      const point=byTime.get(Number(bar.time));
+      if(point&&Number.isFinite(Number(point.value)))return {...point,time:bar.time,value:Number(point.value)};
+      return {...fallbackPoint,time:bar.time};
+    });
   }
 
   function mapBinanceInterval(interval) {
@@ -550,11 +799,23 @@
   }
   function mapOkxInterval(interval){return {"1m":"1m","5m":"5m","15m":"15m","30m":"30m","1h":"1H","4h":"4H","1d":"1D","1w":"1W","1M":"1M"}[interval]||"15m";}
   async function fetchOkxBars(instId,interval){
-    const url=new URL(OKX+"/api/v5/market/candles");url.searchParams.set("instId",instId);url.searchParams.set("bar",mapOkxInterval(interval));url.searchParams.set("limit","300");
-    const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("OKX mum verisi alınamadı ("+response.status+").");
-    const body=await response.json();if(body.code!=="0")throw new Error(body.msg||"OKX mum verisi bulunamadı.");
-    const rows=(body.data||[]).map(row=>({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0})).filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.close)).sort((a,b)=>a.time-b.time);
-    if(!rows.length)throw new Error(instId+" için OKX mum verisi bulunamadı.");return rows;
+    const byTime=new Map();let after=null;
+    for(let page=0;page<4;page++){
+      const url=new URL(OKX+"/api/v5/market/candles");url.searchParams.set("instId",instId);url.searchParams.set("bar",mapOkxInterval(interval));url.searchParams.set("limit","300");
+      if(after)url.searchParams.set("after",after);
+      const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)throw new Error("OKX mum verisi alınamadı ("+response.status+").");
+      const body=await response.json();if(body.code!=="0")throw new Error(body.msg||"OKX mum verisi bulunamadı.");
+      const raw=Array.isArray(body.data)?body.data:[];if(!raw.length)break;
+      raw.forEach(row=>{
+        const point={time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0};
+        if(Number.isFinite(point.time)&&Number.isFinite(point.close))byTime.set(point.time,point);
+      });
+      const oldest=Math.min(...raw.map(row=>Number(row[0])).filter(Number.isFinite));
+      if(raw.length<300||!Number.isFinite(oldest))break;
+      const next=String(Math.trunc(oldest));if(next===after)break;after=next;
+    }
+    const rows=[...byTime.values()].sort((a,b)=>a.time-b.time);
+    if(!rows.length)throw new Error(instId+" için OKX mum verisi bulunamadı.");return rows.slice(-1200);
   }
 
   async function fetchIstfinBars(symbol, interval) {
@@ -662,19 +923,21 @@
       }
     }
     if(item.type==="gold")return (await fetchYahooGoldBars("15m")).quote;
-    if(item.type==="forex"||item.type==="commodity"||item.type==="index")return (await fetchYahooBars(item.pair,"15m")).quote;
+    if(item.type==="forex"||item.type==="commodity"||item.type==="index"||item.type==="stock")return (await fetchYahooBars(item.pair,"15m")).quote;
     if(item.provider==="okxSpot"||item.provider==="okxSwap"){
       const url=new URL(OKX+"/api/v5/market/ticker");url.searchParams.set("instId",item.pair);
       const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)return null;
       const row=(await response.json()).data?.[0];if(!row)return null;
       const last=Number(row.last),open=Number(row.open24h);
-      return {lastPrice:String(last),highPrice:Number(row.high24h),lowPrice:Number(row.low24h),volume:Number(row.vol24h),priceChangePercent:open?((last/open)-1)*100:0};
+      const quoteVolume=Number(row.volCcy24h??row.vol24h);
+      return {lastPrice:String(last),highPrice:Number(row.high24h),lowPrice:Number(row.low24h),volume:quoteVolume,quoteVolume,volumeCurrency:item.currency||"",priceChangePercent:open?((last/open)-1)*100:0};
     }
     const base=item.provider==="binanceFutures"?BINANCE_FUTURES+"/fapi/v1/ticker/24hr":BINANCE+"/ticker/24hr";
     const url=new URL(base);url.searchParams.set("symbol",item.pair);
     const response=await fetch(url.toString(),{cache:"no-store"});if(!response.ok)return null;
     const row=await response.json();
-    return {lastPrice:row.lastPrice,highPrice:row.highPrice,lowPrice:row.lowPrice,volume:row.volume,priceChangePercent:Number(row.priceChangePercent)||0};
+    const quoteVolume=Number(row.quoteVolume),baseVolume=Number(row.volume);
+    return {lastPrice:row.lastPrice,highPrice:row.highPrice,lowPrice:row.lowPrice,volume:Number.isFinite(quoteVolume)?quoteVolume:baseVolume,quoteVolume:Number.isFinite(quoteVolume)?quoteVolume:null,baseVolume,volumeCurrency:item.currency||"",priceChangePercent:Number(row.priceChangePercent)||0};
   }
 
   async function getMarketData(item,interval){
@@ -691,25 +954,28 @@
       }
     }
     if(item.type==="gold")return await fetchYahooGoldBars(interval);
-    if(item.type==="index"){
+    if(item.type==="stock"||item.type==="index"){
       const r=await fetchYahooBars(item.pair,interval);
-      return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:item.ticker==="NASDAQ"?"NASDAQ Composite · Yahoo GIDS gecikmeli referans veri":"Endeks referans verisi · Yahoo Finance"};
+      return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:marketDelayDescription(item)};
     }
     if(item.type==="forex"||item.type==="commodity"){
       const r=await fetchYahooBars(item.pair,interval);
       return {bars:r.bars,quote:r.quote,source:"Yahoo Finance · "+item.pair,delay:item.type==="forex"?"Forex · Yahoo Finance referans verisi":"Emtia vadeli kontratı · Yahoo Finance referans verisi"};
     }
-    const quotePromise=fetchQuote(item.id).catch(()=>null);
+    const liveSpotQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):null;
+    const quotePromise=isBinanceSpotInstrument(item)&&liveSpotQuote
+      ?Promise.resolve(liveSpotQuote)
+      :fetchQuote(item.id).catch(()=>null);
     if(item.provider==="binanceFutures"){
       const [history,quote]=await Promise.all([fetchBinanceFuturesBars(item.pair,interval),quotePromise]);
-      return {bars:history,quote,source:"Binance USDⓈ-M Perpetual",delay:"Kripto vadeli · gerçek zamanlı"};
+      return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:"Binance USDⓈ-M Perpetual",delay:"Kripto vadeli · gerçek zamanlı"};
     }
     if(item.provider==="okxSpot"||item.provider==="okxSwap"){
       const [history,quote]=await Promise.all([fetchOkxBars(item.pair,interval),quotePromise]);
-      return {bars:history,quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
+      return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
     }
     const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
-    return {bars:history,quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+    return {bars:history,stochWarmupBars:[],quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
   }
 
     function mapChartInterval(item, interval) {
@@ -763,6 +1029,7 @@
       color,lineWidth:width,title,priceLineVisible:false,lastValueVisible:false,
       crosshairMarkerVisible:false,lineStyle:style
     });
+    s._byboraTitle=title;
     s.setData(data.filter(p=>Number.isFinite(p.value)));
     overlaySeries.push(s);
     return s;
@@ -843,10 +1110,32 @@
     return studies.find(s=>s.id===id)?.label||id;
   }
   function simpleAverage(points,period){const out=[];for(let i=period-1;i<points.length;i++){let sum=0;for(let j=i-period+1;j<=i;j++)sum+=points[j].value;out.push({time:points[i].time,value:sum/period});}return out;}
+  function stochRsiInputBars(){
+    if(!bars.length)return [];
+    const firstVisibleTime=Number(bars[0].time),byTime=new Map();
+    stochRsiHistoryBars.forEach(point=>{const time=Number(point.time);if(Number.isFinite(time)&&time<firstVisibleTime)byTime.set(time,point);});
+    bars.forEach(point=>byTime.set(Number(point.time),point));
+    return [...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(entry=>entry[1]);
+  }
+  function visibleStochRsiPoints(points){
+    const byTime=new Map((Array.isArray(points)?points:[]).map(point=>[Number(point.time),point]));
+    return bars.map(bar=>byTime.get(Number(bar.time))).filter(point=>point&&Number.isFinite(Number(point.value))).map(point=>({time:point.time,value:Number(point.value)}));
+  }
+  function rememberStochRsiWarmupBar(bar){
+    if(!bar||!Number.isFinite(Number(bar.time)))return;
+    const time=Number(bar.time),index=stochRsiHistoryBars.findIndex(point=>Number(point.time)===time);
+    if(index>=0)stochRsiHistoryBars[index]=bar;else stochRsiHistoryBars.push(bar);
+    stochRsiHistoryBars.sort((a,b)=>Number(a.time)-Number(b.time));
+    if(stochRsiHistoryBars.length>1000)stochRsiHistoryBars=stochRsiHistoryBars.slice(-1000);
+  }
   function stochRsi(values,rsiLength=stochRsiParams.rsi,stochLength=stochRsiParams.stoch,smoothK=stochRsiParams.k,smoothD=stochRsiParams.d){
     const rsiPoints=rsi(values,rsiLength),raw=[];
-    for(let i=stochLength-1;i<rsiPoints.length;i++){const window=rsiPoints.slice(i-stochLength+1,i+1),min=Math.min(...window.map(x=>x.value)),max=Math.max(...window.map(x=>x.value)),current=rsiPoints[i].value;raw.push({time:rsiPoints[i].time,value:max===min?50:((current-min)/(max-min))*100});}
-    const k=simpleAverage(raw,smoothK),d=simpleAverage(k,smoothD);return {k,d};
+    for(let i=stochLength-1;i<rsiPoints.length;i++){
+      const window=rsiPoints.slice(i-stochLength+1,i+1),min=Math.min(...window.map(x=>x.value)),max=Math.max(...window.map(x=>x.value)),current=rsiPoints[i].value;
+      raw.push({time:rsiPoints[i].time,value:max===min?50:((current-min)/(max-min))*100});
+    }
+    const k=simpleAverage(raw,smoothK),d=simpleAverage(k,smoothD);
+    return {k,d};
   }
   function applyStochRsiParams(){
     const rsiPeriod=Math.round(Number($("stochRsiLength").value)),stochPeriod=Math.round(Number($("stochRsiWindow").value)),smoothK=Math.round(Number($("stochRsiK").value)),smoothD=Math.round(Number($("stochRsiD").value));
@@ -872,14 +1161,14 @@
   }
 
   function stochastic(values,period=14) {
-    const out=[];let smooth=[];
+    const actual=new Map();
     for(let i=period-1;i<values.length;i++){
       const slice=values.slice(i-period+1,i+1);
       const hi=Math.max(...slice.map(x=>x.high)),lo=Math.min(...slice.map(x=>x.low));
       const value=hi===lo?50:((values[i].close-lo)/(hi-lo))*100;
-      out.push({time:values[i].time,value});
+      actual.set(values[i].time,value);
     }
-    return out;
+    return values.map(bar=>({time:bar.time,value:actual.has(bar.time)?actual.get(bar.time):50}));
   }
 
   function renderStudies() {
@@ -905,19 +1194,13 @@
     host.innerHTML="";
     lowerCharts.forEach(c=>{try{c.remove()}catch{}});
     lowerCharts=[];
-    if(!bars.length||!window.LightweightCharts)return;
+    if (!bars.length || !window.LightweightCharts) return;
     const L=window.LightweightCharts;
-    const lower=activeStudies.filter(id=>["STOCHRSI","MACD","STOCH"].includes(id));
-    const alignToCandles=(points,fallback)=>{
-      const byTime=new Map((points||[]).map(point=>[Number(point.time),Number(point.value)]));
-      return bars.map(bar=>{
-        const value=byTime.get(Number(bar.time));
-        return {time:bar.time,value:Number.isFinite(value)?value:fallback};
-      });
-    };
+    const compactViewport=window.matchMedia("(max-width:760px)").matches;
+    const lower = activeStudies.filter(id=>["STOCHRSI","MACD","STOCH"].includes(id));
     lower.forEach(id=>{
       const wrap=document.createElement("div");
-      wrap.className="lower-chart-wrap";
+      wrap.className="lower-chart-wrap"+(id==="STOCHRSI"?" stoch-rsi-chart-wrap":id==="MACD"?" macd-chart-wrap":"");
       const title=document.createElement("div");
       title.className="lower-chart-title";
       title.textContent=studyTitle(id);
@@ -927,38 +1210,40 @@
       host.appendChild(wrap);
       const c=L.createChart(mount,{
         autoSize:true,
-        layout:{background:{type:L.ColorType.Solid,color:"#0b1422"},textColor:"#7f93aa",fontFamily:"DM Sans,sans-serif",fontSize:9},
+        layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#7f93aa",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?8:10},
         grid:{vertLines:{color:"rgba(132,157,188,.035)"},horzLines:{color:"rgba(132,157,188,.06)"}},
-        rightPriceScale:{borderColor:"rgba(145,170,199,.13)"},
-        timeScale:{visible:false,borderColor:"rgba(145,170,199,.1)",rightOffset:7},
+        rightPriceScale:{borderColor:"rgba(145,170,199,.13)",autoScale:true,minimumWidth:compactViewport?48:68,scaleMargins:id==="STOCHRSI"?{top:.23,bottom:.12}:id==="MACD"?{top:.08,bottom:.18}:{top:.08,bottom:.18}},
+        timeScale:{visible:false,borderColor:"rgba(145,170,199,.1)",rightOffset:0,barSpacing:7,minBarSpacing:.5,fixLeftEdge:false},
         crosshair:{mode:L.CrosshairMode.Normal}
       });
       lowerCharts.push(c);
-      if(id==="STOCHRSI"){
-        const values=stochRsi(bars);
+      if (id==="STOCHRSI") {
+        const values=stochRsi(stochRsiInputBars());
         const k=c.addSeries(L.LineSeries,{color:"#b48cff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,title:"%K"});
         const d=c.addSeries(L.LineSeries,{color:"#e9b968",lineWidth:1,priceLineVisible:false,lastValueVisible:true,title:"%D"});
-        k.setData(alignToCandles(values.k,50));
-        d.setData(alignToCandles(values.d,50));
+        k.setData(visibleStochRsiPoints(values.k));d.setData(visibleStochRsiPoints(values.d));
+        c._byboraLiveSeries={id,k,d};
         k.createPriceLine({price:80,color:"rgba(255,113,134,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false,title:"80"});
         k.createPriceLine({price:20,color:"rgba(69,214,195,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false,title:"20"});
-      }else if(id==="MACD"){
+      } else if (id==="MACD") {
         const m=macd(bars);
         const h=c.addSeries(L.HistogramSeries,{priceLineVisible:false,lastValueVisible:false});
-        h.setData(alignToCandles(m.hist,0).map(x=>({time:x.time,value:x.value,color:x.value>=0?"rgba(53,214,160,.5)":"rgba(255,113,134,.5)"})));
+        const histogram=m.hist.map(x=>({time:x.time,value:x.value,color:x.value>=0?"rgba(53,214,160,.5)":"rgba(255,113,134,.5)"}));
+        h.setData(alignStudyToMainCandles(histogram,{value:0,color:"rgba(132,157,188,.12)"}));
         const s1=c.addSeries(L.LineSeries,{color:"#62a9ff",lineWidth:1,priceLineVisible:false,lastValueVisible:false});
         const s2=c.addSeries(L.LineSeries,{color:"#f0bd62",lineWidth:1,priceLineVisible:false,lastValueVisible:false});
-        s1.setData(alignToCandles(m.line,0));s2.setData(alignToCandles(m.signal,0));
-      }else{
+        s1.setData(alignStudyToMainCandles(m.line,0));s2.setData(alignStudyToMainCandles(m.signal,0));
+        c._byboraLiveSeries={id,h,s1,s2};
+      } else {
         const s=c.addSeries(L.LineSeries,{color:"#e4b86b",lineWidth:2,priceLineVisible:false,lastValueVisible:true});
-        s.setData(alignToCandles(stochastic(bars),50));
+        s.setData(alignStudyToMainCandles(stochastic(bars),50));
+        c._byboraLiveSeries={id,s};
         s.createPriceLine({price:80,color:"rgba(255,113,134,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false});
         s.createPriceLine({price:20,color:"rgba(69,214,195,.55)",lineStyle:L.LineStyle.Dashed,lineWidth:1,axisLabelVisible:false});
       }
       c.timeScale().subscribeVisibleLogicalRangeChange(range=>syncRawChartRanges(c,range));
-      const mainRange=chart?.timeScale().getVisibleLogicalRange();
+      const mainRange=chart.timeScale().getVisibleLogicalRange();
       if(mainRange){try{c.timeScale().setVisibleLogicalRange({from:mainRange.from,to:mainRange.to});}catch{}}
-      else{try{c.timeScale().fitContent();}catch{}}
     });
   }
 
@@ -1089,13 +1374,609 @@
     document.querySelectorAll("[data-drawing]").forEach(b=>b.classList.remove("active"));
   }
 
+  function isBinanceSpotInstrument(item){
+    return !!item&&item.type==="crypto"&&!item.provider?.startsWith("binanceFutures")&&!item.provider?.startsWith("okx")&&
+      (String(item.id||"").startsWith("BINANCE:")||item.provider==="binanceSpot"||item.exchange==="BINANCE");
+  }
+  function binanceSpotItems(){
+    const ids=[activeSymbol,...watchlist],unique=[...new Set(ids)];
+    return unique.map(id=>instrument(id)).filter(isBinanceSpotInstrument);
+  }
+  function desiredBinanceStreams(){
+    const streams=new Set();
+    for(const item of binanceSpotItems()){
+      const symbol=String(item.pair||"").toLowerCase();
+      if(!symbol)continue;
+      streams.add(symbol+"@ticker");
+      if(item.id===activeSymbol){
+        const interval=intervalBinance[activeInterval]||activeInterval;
+        streams.add(symbol+"@kline_"+interval);
+      }
+    }
+    return streams;
+  }
+  function sendBinanceSubscription(method,streams){
+    const socket=binanceMarketSocket;
+    if(!socket||socket.readyState!==window.WebSocket.OPEN||!streams.length)return false;
+    try{socket.send(JSON.stringify({method,params:streams,id:binanceSocketRequestId++}));return true;}
+    catch{return false;}
+  }
+  function scheduleBinanceReconnect(){
+    if(binanceSocketReconnectTimer||!binanceWantedStreams.size)return;
+    const delay=binanceSocketRetryDelay;
+    binanceSocketRetryDelay=Math.min(30000,binanceSocketRetryDelay*2);
+    binanceSocketReconnectTimer=setTimeout(()=>{
+      binanceSocketReconnectTimer=null;
+      if(binanceWantedStreams.size&&navigator.onLine!==false)connectBinanceMarketSocket();
+    },delay);
+  }
+  function connectBinanceMarketSocket(){
+    if(!binanceWantedStreams.size||binanceMarketSocket||!window.WebSocket)return;
+    let socket;
+    try{socket=new WebSocket("wss://stream.binance.com:443/ws");}
+    catch{scheduleBinanceReconnect();return;}
+    binanceMarketSocket=socket;binanceActiveStreams.clear();
+    socket.onopen=()=>{
+      if(binanceMarketSocket!==socket)return;
+      binanceSocketRetryDelay=1000;
+      const streams=[...binanceWantedStreams];
+      if(sendBinanceSubscription("SUBSCRIBE",streams))streams.forEach(stream=>binanceActiveStreams.add(stream));
+      clearTimeout(binanceSocketRotationTimer);
+      // Binance Spot stream connections have a 24-hour lifetime; rotate before the server closes them.
+      binanceSocketRotationTimer=setTimeout(()=>{if(binanceMarketSocket===socket)socket.close(1000,"scheduled stream rotation");},23*60*60*1000+30*60*1000);
+      if(isBinanceSpotInstrument(instrument()))setStatus("BINANCE · BAĞLANDI","good");
+    };
+    socket.onmessage=event=>{
+      if(binanceMarketSocket!==socket)return;
+      binanceSocketLastMessageAt=Date.now();
+      let message;
+      try{message=JSON.parse(event.data);}catch{return;}
+      const payload=message?.data??message;
+      if(Array.isArray(payload)){payload.forEach(processBinanceStreamMessage);return;}
+      processBinanceStreamMessage(payload);
+    };
+    socket.onerror=()=>{try{socket.close();}catch{}};
+    socket.onclose=()=>{
+      if(binanceMarketSocket!==socket)return;
+      binanceMarketSocket=null;binanceActiveStreams.clear();
+      clearTimeout(binanceSocketRotationTimer);binanceSocketRotationTimer=null;
+      if(isBinanceSpotInstrument(instrument()))setStatus("BINANCE · YENİDEN BAĞLANIYOR","warn");
+      scheduleBinanceReconnect();
+    };
+  }
+  function syncBinanceLiveSubscriptions(){
+    binanceWantedStreams=desiredBinanceStreams();
+    if(!binanceWantedStreams.size){
+      clearTimeout(binanceSocketReconnectTimer);binanceSocketReconnectTimer=null;
+      const socket=binanceMarketSocket;binanceMarketSocket=null;binanceActiveStreams.clear();
+      clearTimeout(binanceSocketRotationTimer);binanceSocketRotationTimer=null;
+      if(socket){socket.onclose=null;try{socket.close(1000,"no Binance symbols in view");}catch{}}
+      return;
+    }
+    clearTimeout(binanceSocketReconnectTimer);binanceSocketReconnectTimer=null;
+    if(!binanceMarketSocket||binanceMarketSocket.readyState===window.WebSocket.CLOSED){connectBinanceMarketSocket();return;}
+    if(binanceMarketSocket.readyState!==window.WebSocket.OPEN)return;
+    const add=[...binanceWantedStreams].filter(stream=>!binanceActiveStreams.has(stream));
+    const remove=[...binanceActiveStreams].filter(stream=>!binanceWantedStreams.has(stream));
+    if(add.length&&sendBinanceSubscription("SUBSCRIBE",add))add.forEach(stream=>binanceActiveStreams.add(stream));
+    if(remove.length&&sendBinanceSubscription("UNSUBSCRIBE",remove))remove.forEach(stream=>binanceActiveStreams.delete(stream));
+  }
+  function findBinanceSpotByPair(pair){
+    const upper=String(pair||"").toUpperCase();
+    return symbols.find(item=>isBinanceSpotInstrument(item)&&String(item.pair||"").toUpperCase()===upper)||null;
+  }
+  function loadWatchQuoteCache(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(WATCH_QUOTE_CACHE_KEY)||"{}");
+      Object.entries(saved).slice(-250).forEach(([id,quote])=>{
+        const value=Number(quote?.lastPrice);
+        if(!id||!Number.isFinite(value)||value<=0)return;
+        const change=quote.priceChangePercent==null?null:Number(quote.priceChangePercent);
+        watchQuoteCache.set(id,{
+          lastPrice:String(value),
+          priceChangePercent:Number.isFinite(change)?change:null,
+          updatedAt:Number(quote.updatedAt)||0
+        });
+      });
+    }catch{}
+  }
+  function persistWatchQuoteCache(){
+    if(watchQuoteCacheSaveTimer)return;
+    watchQuoteCacheSaveTimer=setTimeout(()=>{
+      watchQuoteCacheSaveTimer=null;
+      try{
+        const entries=[...watchQuoteCache.entries()].slice(-250);
+        localStorage.setItem(WATCH_QUOTE_CACHE_KEY,JSON.stringify(Object.fromEntries(entries)));
+      }catch{}
+    },500);
+  }
+  function paintWatchlistQuoteRow(item,quote){
+    const row=Array.from($("watchlist").querySelectorAll(".watch-row")).find(el=>el.dataset.symbol===item.id);
+    if(!row||!quote)return;
+    const value=Number(quote.lastPrice);
+    if(Number.isFinite(value)&&value>0){
+      row.querySelector("[data-quote-price]").textContent=fmtPrice(value,item.decimals);
+    }
+    const change=quote.priceChangePercent==null?NaN:Number(quote.priceChangePercent);
+    if(Number.isFinite(change)){
+      const label=row.querySelector("[data-quote-change]");
+      label.textContent=(change>=0?"+":"")+change.toFixed(2)+"%";
+      label.className=change>0?"up":change<0?"down":"";
+    }
+  }
+  function updateWatchlistQuoteRow(item,quote){
+    if(!item||!quote)return;
+    const value=Number(quote.lastPrice??quote.price??quote.close);
+    const old=watchQuoteCache.get(item.id)||{};
+    if(Number.isFinite(value)&&value>0){
+      const rawChange=quote.priceChangePercent??quote.changePercent;
+      const change=rawChange==null?old.priceChangePercent:Number(rawChange);
+      watchQuoteCache.set(item.id,{
+        lastPrice:String(value),
+        priceChangePercent:Number.isFinite(Number(change))?Number(change):null,
+        updatedAt:Date.now()
+      });
+      persistWatchQuoteCache();
+    }
+    paintWatchlistQuoteRow(item,watchQuoteCache.get(item.id)||old);
+  }
+  function processBinanceTicker(data){
+    if(!data?.s||data.e!=="24hrTicker")return;
+    const item=findBinanceSpotByPair(data.s);
+    if(!item)return;
+    const last=Number(data.c),open=Number(data.o);
+    if(!Number.isFinite(last)||!Number.isFinite(open))return;
+    const quote={
+      lastPrice:String(last),highPrice:Number(data.h),lowPrice:Number(data.l),
+      quoteVolume:Number(data.q),volume:Number(data.q),baseVolume:Number(data.v),
+      volumeCurrency:item.currency||"",priceChangePercent:Number.isFinite(Number(data.P))?Number(data.P):(open?((last/open)-1)*100:0),
+      receivedAt:Date.now()
+    };
+    binanceLiveQuotes.set(String(data.s).toUpperCase(),quote);
+    updateWatchlistQuoteRow(item,quote);
+    const active=instrument();
+    if(isBinanceSpotInstrument(active)&&active.pair===item.pair){
+      renderInstrumentHeader(active,quote,bars[bars.length-1]);
+      $("lastUpdate").textContent="Canlı veri "+fmtTime();
+      setStatus("BINANCE · CANLI","good");
+    }
+  }
+  function updateLiveOverlayAndStudies(){
+    if(!bars.length)return;
+    const last=bars[bars.length-1];
+    const updateOverlay=(title,points)=>{
+      const point=points[points.length-1],series=overlaySeries.find(item=>item._byboraTitle===title);
+      if(point&&series){try{series.update(point);}catch{}}
+    };
+    if(activeStudies.includes("EMA20"))updateOverlay("EMA 20",ema(bars,20));
+    if(activeStudies.includes("EMA50"))updateOverlay("EMA 50",ema(bars,50));
+    if(activeStudies.includes("SMA200"))updateOverlay("SMA "+overlayParams.sma,sma(bars,overlayParams.sma));
+    if(activeStudies.includes("BB")){
+      const bb=bollinger(bars,overlayParams.bb,overlayParams.deviation);
+      updateOverlay("BB Upper",bb.upper);updateOverlay("BB Mid",bb.mid);updateOverlay("BB Lower",bb.lower);
+    }
+    if(activeStudies.includes("VWAP"))updateOverlay("VWAP",vwap(bars));
+    lowerCharts.forEach(chartPanel=>{
+      const live=chartPanel._byboraLiveSeries;if(!live)return;
+      try{
+        if(live.id==="STOCHRSI"){
+          const values=stochRsi(stochRsiInputBars());
+          const lastK=values.k[values.k.length-1],lastD=values.d[values.d.length-1];
+          if(lastK&&Number(lastK.time)===Number(last.time))live.k.update(lastK);
+          if(lastD&&Number(lastD.time)===Number(last.time))live.d.update(lastD);
+        }else if(live.id==="MACD"){
+          const values=macd(bars),hist=values.hist[values.hist.length-1];
+          live.h.update({...hist,color:hist.value>=0?"rgba(53,214,160,.5)":"rgba(255,113,134,.5)"});
+          live.s1.update(values.line[values.line.length-1]);live.s2.update(values.signal[values.signal.length-1]);
+        }else if(live.id==="STOCH"){
+          const values=stochastic(bars);live.s.update(values[values.length-1]);
+        }
+      }catch{}
+    });
+    if(last)updateMarketRangeLevels();
+  }
+  function processBinanceKline(data){
+    const active=instrument();
+    if(!data?.s||data.e!=="kline"||!data.k||!isBinanceSpotInstrument(active)||String(active.pair).toUpperCase()!==String(data.s).toUpperCase())return;
+    const k=data.k,time=Math.floor(Number(k.t)/1000);
+    if(!Number.isFinite(time))return;
+    const bar={time,open:Number(k.o),high:Number(k.h),low:Number(k.l),close:Number(k.c),volume:Number(k.v)||0};
+    if(![bar.open,bar.high,bar.low,bar.close].every(Number.isFinite))return;
+    const previous=bars[bars.length-1],timeScale=chart?.timeScale();
+    const visibleRange=timeScale?.getVisibleLogicalRange();
+    const oldLength=bars.length,oldLastIndex=oldLength-1;
+    if(previous&&time<previous.time)return;
+    let newBar=false,trimmed=false;
+    if(previous&&time===previous.time)bars[bars.length-1]=bar;
+    else{
+      bars.push(bar);newBar=true;
+      if(bars.length>2000){rememberStochRsiWarmupBar(bars.shift());trimmed=true;}
+    }
+    if(chartType==="candles"&&candleSeries)candleSeries.update({time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
+    else if(lineSeries)lineSeries.update({time,value:bar.close});
+    if(volumeSeries)volumeSeries.update({time,value:bar.volume,color:bar.close>=bar.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"});
+    updateLiveOverlayAndStudies();
+    if(newBar&&visibleRange&&timeScale){
+      const wasFollowing=visibleRange.to>=oldLastIndex-4.5;
+      const shift=trimmed?-1:(wasFollowing?1:0);
+      try{
+        timeScale.setVisibleLogicalRange({
+          from:Math.max(0,visibleRange.from+shift),
+          to:Math.max(1,visibleRange.to+shift)
+        });
+      }catch{}
+    }
+    const quote=binanceLiveQuotes.get(String(data.s).toUpperCase());
+    if(quote)renderInstrumentHeader(active,quote,bar);
+  }
+  function processBinanceStreamMessage(data){
+    if(!data||typeof data!=="object")return;
+    if(data.e==="24hrTicker")processBinanceTicker(data);
+    else if(data.e==="kline")processBinanceKline(data);
+    else if(data.e==="serverShutdown"){try{binanceMarketSocket?.close();}catch{}}
+  }
+
+  function setTwelveDataState(label,ready=false){
+    const node=$("twelveDataState");
+    if(node){node.textContent=label;node.classList.toggle("ready",ready);}
+  }
+  function scheduleTwelveDataReconnect(){
+    if(twelveDataReconnectTimer||!getTwelveDataKey()||!twelveDataWantedSymbols.length||twelveDataAuthFailed)return;
+    const delay=twelveDataRetryDelay;
+    twelveDataRetryDelay=Math.min(30000,twelveDataRetryDelay*2);
+    twelveDataReconnectTimer=setTimeout(()=>{twelveDataReconnectTimer=null;connectTwelveDataSocket();},delay);
+  }
+  function updateExternalLiveBar(item,price,timestamp){
+    if(item.id!==activeSymbol||!bars.length||!chart)return;
+    const timeScale=chart.timeScale();
+    const visibleRange=timeScale.getVisibleLogicalRange();
+    const oldLength=bars.length,oldLastIndex=oldLength-1;
+    const seconds=({"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000})[activeInterval]||60;
+    const time=Math.floor(timestamp/seconds)*seconds,previous=bars[bars.length-1];
+    if(time<previous.time)return;
+    let bar,newBar=false,trimmed=false;
+    if(time===previous.time){
+      previous.close=price;previous.high=Math.max(previous.high,price);previous.low=Math.min(previous.low,price);bar=previous;
+    }else{
+      bar={time,open:previous.close,high:Math.max(previous.close,price),low:Math.min(previous.close,price),close:price,volume:0};
+      bars.push(bar);newBar=true;
+      if(bars.length>2000){rememberStochRsiWarmupBar(bars.shift());trimmed=true;}
+    }
+    if(chartType==="candles"&&candleSeries)candleSeries.update({time:bar.time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
+    else if(lineSeries)lineSeries.update({time:bar.time,value:bar.close});
+    if(volumeSeries)volumeSeries.update({time:bar.time,value:bar.volume||0,color:bar.close>=bar.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"});
+    try{updateLiveOverlayAndStudies();}catch{}
+    if(newBar&&visibleRange){
+      const wasFollowing=visibleRange.to>=oldLastIndex-0.75;
+      const shift=trimmed?-1:(wasFollowing?1:0);
+      try{
+        timeScale.setVisibleLogicalRange({
+          from:Math.max(0,visibleRange.from+shift),
+          to:Math.max(1,visibleRange.to+shift)
+        });
+      }catch{}
+    }
+    updateMarketRangeLevels();
+  }
+  function setBiQuoteState(label,ready=false){
+    const node=$("biQuoteState");
+    if(node){node.textContent=label;node.classList.toggle("ready",ready);}
+  }
+  function getBiQuoteSymbol(item){
+    if(!item||item.type!=="forex")return null;
+    const compact=String(item.pair||item.ticker||item.twelveDataSymbol||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,6);
+    return /^[A-Z]{6}$/.test(compact)?compact:null;
+  }
+  function scheduleBiQuoteReconnect(){
+    if(biQuoteReconnectTimer||document.hidden)return;
+    const delay=biQuoteRetryDelay;
+    biQuoteRetryDelay=Math.min(30000,biQuoteRetryDelay*2);
+    biQuoteReconnectTimer=setTimeout(()=>{
+      biQuoteReconnectTimer=null;
+      syncBiQuoteSubscriptions();
+    },delay);
+  }
+  function loadBiQuoteSignalR(){
+    if(window.signalR?.HubConnectionBuilder)return Promise.resolve(true);
+    if(biQuoteSignalRPromise)return biQuoteSignalRPromise;
+    biQuoteSignalRPromise=new Promise(resolve=>{
+      const script=document.createElement("script");
+      script.src=BIQUOTE_SIGNALR_CDN;
+      script.async=true;
+      script.onload=()=>{
+        const loaded=!!window.signalR?.HubConnectionBuilder;
+        if(!loaded)biQuoteSignalRPromise=null;
+        resolve(loaded);
+      };
+      script.onerror=()=>{
+        biQuoteSignalRPromise=null;
+        setBiQuoteState("AKIŞ KÜTÜPHANESİ YÜKLENEMEDİ",false);
+        resolve(false);
+      };
+      document.head.appendChild(script);
+    });
+    return biQuoteSignalRPromise;
+  }
+  async function updateBiQuoteSubscriptions(){
+    const connection=biQuoteConnection;
+    if(!connection||connection.state!==window.signalR?.HubConnectionState?.Connected)return;
+    const wanted=new Set(biQuoteWantedSymbols);
+    const remove=[...biQuoteSubscribedSymbols].filter(symbol=>!wanted.has(symbol));
+    const add=[...wanted].filter(symbol=>!biQuoteSubscribedSymbols.has(symbol));
+    if(remove.length){
+      try{await connection.invoke("Unsubscribe",remove);remove.forEach(symbol=>biQuoteSubscribedSymbols.delete(symbol));}catch{}
+    }
+    if(add.length){
+      try{
+        await connection.invoke("Subscribe",add);
+        add.forEach(symbol=>biQuoteSubscribedSymbols.add(symbol));
+      }catch{
+        // Isolate an unsupported pair so it cannot block the rest of the watchlist.
+        for(const symbol of add){
+          try{await connection.invoke("Subscribe",[symbol]);biQuoteSubscribedSymbols.add(symbol);}catch{}
+        }
+      }
+    }
+  }
+  async function ensureBiQuoteConnection(){
+    const state=biQuoteConnection?.state;
+    if(state==="Connected")return true;
+    if(biQuoteStartPromise)return biQuoteStartPromise;
+    if(biQuoteConnection&&state!=="Disconnected")return false;
+    const loaded=await loadBiQuoteSignalR();
+    if(!loaded){scheduleBiQuoteReconnect();return false;}
+    const currentState=biQuoteConnection?.state;
+    if(currentState==="Connected")return true;
+    if(biQuoteStartPromise)return biQuoteStartPromise;
+    if(biQuoteConnection&&currentState!=="Disconnected")return false;
+    const signalR=window.signalR;
+    const connection=new signalR.HubConnectionBuilder()
+      .withUrl(BIQUOTE_HUB)
+      .withAutomaticReconnect([0,2000,5000,10000,30000])
+      .configureLogging(signalR.LogLevel?.Warning??3)
+      .build();
+    biQuoteConnection=connection;
+    connection.on("ReceiveTick",processBiQuoteTick);
+    connection.onreconnecting(()=>{
+      if(biQuoteConnection!==connection)return;
+      biQuoteConnected=false;biQuoteSubscribedSymbols.clear();
+      setBiQuoteState("YENİDEN BAĞLANIYOR",false);
+      syncTwelveDataSubscriptions();
+    });
+    connection.onreconnected(async()=>{
+      if(biQuoteConnection!==connection)return;
+      biQuoteConnected=true;biQuoteRetryDelay=2000;biQuoteSubscribedSymbols.clear();
+      setBiQuoteState("TICK AKIŞI BAĞLANDI",true);
+      await updateBiQuoteSubscriptions();
+      syncTwelveDataSubscriptions();
+    });
+    connection.onclose(()=>{
+      if(biQuoteConnection!==connection)return;
+      biQuoteConnection=null;biQuoteConnected=false;biQuoteSubscribedSymbols.clear();
+      setBiQuoteState("BAĞLANTI KOPTU · YEDEK AKIŞ",false);
+      syncTwelveDataSubscriptions();
+      scheduleBiQuoteReconnect();
+    });
+    biQuoteStartPromise=(async()=>{
+      try{
+        await connection.start();
+        if(biQuoteConnection!==connection)return false;
+        biQuoteConnected=true;biQuoteRetryDelay=2000;
+        setBiQuoteState("TICK AKIŞI BAĞLANDI",true);
+        await updateBiQuoteSubscriptions();
+        syncTwelveDataSubscriptions();
+        return true;
+      }catch(error){
+        if(biQuoteConnection===connection)biQuoteConnection=null;
+        biQuoteConnected=false;biQuoteSubscribedSymbols.clear();
+        setBiQuoteState("BAĞLANAMADI · YEDEK AKIŞ",false);
+        syncTwelveDataSubscriptions();
+        scheduleBiQuoteReconnect();
+        return false;
+      }finally{
+        biQuoteStartPromise=null;
+      }
+    })();
+    return biQuoteStartPromise;
+  }
+  async function syncBiQuoteSubscriptions(){
+    const ids=[activeSymbol,...watchlist];
+    biQuoteWantedSymbols=[...new Set(ids.map(id=>getBiQuoteSymbol(instrument(id))).filter(Boolean))];
+    if(!biQuoteWantedSymbols.length){
+      setBiQuoteState("FOREX SEÇİLİNCE BAĞLANIR",false);
+      if(biQuoteConnection)await updateBiQuoteSubscriptions();
+      return;
+    }
+    if(!navigator.onLine&&nativeNetworkOnline!==true){setBiQuoteState("İNTERNET BEKLENİYOR",false);return;}
+    setBiQuoteState(biQuoteConnected?"TICK AKIŞI BAĞLI":"BAĞLANIYOR",biQuoteConnected);
+    const connected=await ensureBiQuoteConnection();
+    if(connected){
+      await updateBiQuoteSubscriptions();
+      refreshActiveBiQuoteSnapshot();
+    }
+  }
+  async function refreshActiveBiQuoteSnapshot(){
+    const item=instrument(activeSymbol);
+    const symbol=getBiQuoteSymbol(item);
+    const connection=biQuoteConnection;
+    if(!symbol||!connection||connection.state!==window.signalR?.HubConnectionState?.Connected||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    const now=Date.now();
+    if(biQuoteSnapshotBusy||now-biQuoteSnapshotRequestedAt<900)return;
+    biQuoteSnapshotBusy=true;
+    biQuoteSnapshotRequestedAt=now;
+    const requestStartedAt=now,requestedInstrumentId=item.id;
+    try{
+      const tick=await connection.invoke("GetLatestTick",symbol);
+      const newerPush=biQuoteLiveQuotes.get(requestedInstrumentId);
+      if(newerPush&&newerPush.receivedAt>requestStartedAt)return;
+      processBiQuoteTick(tick);
+    }catch{
+      // The push stream remains primary; a failed snapshot must not interrupt it.
+    }finally{
+      biQuoteSnapshotBusy=false;
+    }
+  }
+  function processBiQuoteTick(tick){
+    if(!tick||typeof tick!=="object")return;
+    const symbol=String(tick.symbol??tick.Symbol??"").toUpperCase().replace(/[^A-Z]/g,"");
+    const item=symbols.find(entry=>entry.type==="forex"&&getBiQuoteSymbol(entry)===symbol);
+    const bid=Number(tick.bid??tick.Bid),ask=Number(tick.ask??tick.Ask);
+    const rawMid=Number(tick.mid??tick.Mid);
+    const price=Number.isFinite(rawMid)&&rawMid>0?rawMid:(bid>0&&ask>0?(bid+ask)/2:NaN);
+    if(!item||!Number.isFinite(price)||price<=0)return;
+    const parsedTime=Date.parse(tick.timestamp??tick.Timestamp??"");
+    const tickTime=Number.isFinite(parsedTime)?Math.floor(parsedTime/1000):Math.floor(Date.now()/1000);
+    const previous=biQuoteLiveQuotes.get(item.id);
+    if(previous?.tickTime&&tickTime<previous.tickTime)return;
+    if(previous&&previous.tickTime===tickTime&&Number(previous.lastPrice)===price)return;
+    const base=twelveDataBaseQuotes.get(item.id)||{};
+    const old=previous||{};
+    const providerChange=Number(tick.dayDiffPercent??tick.DayDiffPercent);
+    const referencePrice=Number(base.lastPrice),referenceChange=Number(base.priceChangePercent);
+    const previousClose=Number.isFinite(referencePrice)&&Number.isFinite(referenceChange)&&referenceChange>-100?referencePrice/(1+referenceChange/100):NaN;
+    const fallbackChange=Number.isFinite(previousClose)&&previousClose!==0?((price/previousClose)-1)*100:Number(old.priceChangePercent??base.priceChangePercent)||0;
+    const high=Number(tick.high??tick.High),low=Number(tick.low??tick.Low);
+    const quote={
+      ...base,...old,lastPrice:String(price),
+      highPrice:Number.isFinite(high)&&high>0?high:(base.highPrice??old.highPrice),
+      lowPrice:Number.isFinite(low)&&low>0?low:(base.lowPrice??old.lowPrice),
+      priceChangePercent:Number.isFinite(providerChange)?providerChange:fallbackChange,
+      bid:Number.isFinite(bid)?bid:undefined,ask:Number.isFinite(ask)?ask:undefined,
+      spread:Number(tick.spread??tick.Spread),source:"BiQuote · MT5",
+      receivedAt:Date.now(),tickTime,biQuoteLive:true
+    };
+    biQuoteLiveQuotes.set(item.id,quote);
+    updateWatchlistQuoteRow(item,quote);
+    if(item.id===activeSymbol){
+      renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
+      $("chartSource").textContent="BiQuote · MT5 TICK";
+      $("dataDelay").textContent="Forex · MT5 aracı kurum fiyat akışı · tick geldikçe";
+      $("lastUpdate").textContent="Canlı tick · "+fmtTime();
+      $("chartOverlay").hidden=true;
+      setStatus("FOREX · BİQUOTE MT5 TICK","good");
+      updateExternalLiveBar(item,price,tickTime);
+    }
+  }
+  function processTwelveDataMessage(message){
+    if(!message||typeof message!=="object")return;
+    if(message.status==="error"){
+      twelveDataAuthFailed=true;setTwelveDataState("ANAHTAR / PLAN HATASI",false);
+      try{twelveDataSocket?.close();}catch{}return;
+    }
+    if(message.event==="subscribe-status"){
+      const failed=Array.isArray(message.fails)?message.fails:[];
+      if(failed.length){
+        const names=failed.map(entry=>entry.symbol||entry).filter(Boolean).join(", ");
+        setTwelveDataState("BAZI SEMBOLLER PLAN DIŞI",false);
+        setSettingsMessage("Twelve Data bu bağlantıda şu sembolleri kabul etmedi: "+names+". Bu semboller için plan/veri erişimini kontrol et.");
+      }
+      return;
+    }
+    if(message.event!=="price")return;
+    const symbol=String(message.symbol||"").toUpperCase(),item=symbols.find(entry=>entry.twelveDataSymbol===symbol),price=Number(message.price);
+    if(!item||!Number.isFinite(price))return;
+    const fastForex=biQuoteLiveQuotes.get(item.id);
+    if(item.type==="forex"&&fastForex&&Date.now()-fastForex.receivedAt<45000)return;
+    const base=twelveDataBaseQuotes.get(item.id)||{},old=twelveDataLiveQuotes.get(item.id)||{};
+    const referencePrice=Number(base.lastPrice),referenceChange=Number(base.priceChangePercent);
+    const previousClose=Number.isFinite(referencePrice)&&Number.isFinite(referenceChange)&&referenceChange>-100?referencePrice/(1+referenceChange/100):NaN;
+    const change=Number.isFinite(previousClose)&&previousClose!==0?((price/previousClose)-1)*100:Number(old.priceChangePercent??base.priceChangePercent)||0;
+    const volume=Number(message.day_volume);
+    const quote={...base,...old,lastPrice:String(price),priceChangePercent:change,volume:Number.isFinite(volume)?volume:(base.volume??old.volume),receivedAt:Date.now(),twelveDataLive:true};
+    twelveDataLiveQuotes.set(item.id,quote);updateWatchlistQuoteRow(item,quote);setTwelveDataState("CANLI TICK ALINIYOR",true);
+    if(item.id===activeSymbol){
+      renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
+      $("chartSource").textContent="Twelve Data · CANLI";
+      $("dataDelay").textContent=item.type==="forex"?"Forex · Twelve Data WebSocket fiyat akışı":"ABD hisse senedi · Twelve Data WebSocket fiyat akışı";
+      $("lastUpdate").textContent="Canlı fiyat · "+fmtTime();
+      $("chartOverlay").hidden=true;
+      setStatus(item.type==="forex"?"FOREX · TWELVE DATA CANLI":"ABD HİSSE · TWELVE DATA CANLI","good");
+      const rawTime=Number(message.timestamp),timestamp=Number.isFinite(rawTime)?(rawTime>1e12?Math.floor(rawTime/1000):Math.floor(rawTime)):Math.floor(Date.now()/1000);
+      updateExternalLiveBar(item,price,timestamp);
+    }
+  }
+  function connectTwelveDataSocket(){
+    const key=getTwelveDataKey();
+    if(!key||!twelveDataWantedSymbols.length||twelveDataSocket||!window.WebSocket||twelveDataAuthFailed)return;
+    let socket;try{socket=new WebSocket(TWELVE_DATA_WS+"?apikey="+encodeURIComponent(key));}catch{scheduleTwelveDataReconnect();return;}
+    twelveDataSocket=socket;
+    socket.onopen=()=>{
+      if(twelveDataSocket!==socket)return;
+      twelveDataRetryDelay=1000;
+      try{socket.send(JSON.stringify({action:"subscribe",params:{symbols:twelveDataWantedSymbols.join(",")}}));}catch{}
+      clearInterval(twelveDataHeartbeatTimer);
+      twelveDataHeartbeatTimer=setInterval(()=>{if(socket.readyState===window.WebSocket.OPEN){try{socket.send(JSON.stringify({action:"heartbeat"}));}catch{}}},10000);
+      setTwelveDataState("BAĞLANDI · FİYAT AKIŞI BEKLENİYOR",true);
+    };
+    socket.onmessage=event=>{
+      if(twelveDataSocket!==socket)return;
+      let message;try{message=JSON.parse(event.data);}catch{return;}
+      if(Array.isArray(message))message.forEach(processTwelveDataMessage);else processTwelveDataMessage(message);
+    };
+    socket.onerror=()=>{try{socket.close();}catch{}};
+    socket.onclose=()=>{
+      if(twelveDataSocket!==socket)return;
+      twelveDataSocket=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+      if(!twelveDataAuthFailed){setTwelveDataState("YENİDEN BAĞLANIYOR",false);scheduleTwelveDataReconnect();}
+    };
+  }
+  function syncTwelveDataSubscriptions(){
+    const key=getTwelveDataKey(),ids=[activeSymbol,...watchlist];
+    const wanted=[...new Set(ids.map(id=>instrument(id)).filter(item=>item?.twelveDataSymbol&&(item.marketGroup==="usa"||item.type==="forex")).map(item=>item.twelveDataSymbol))].slice(0,8);
+    const signature=wanted.join(",");twelveDataWantedSymbols=wanted;
+    if(!key||!signature){
+      clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+      const socket=twelveDataSocket;twelveDataSocket=null;twelveDataSubscriptionSignature="";
+      if(socket){socket.onclose=null;try{socket.close(1000,"Twelve Data stream stopped");}catch{}}
+      setTwelveDataState(key?"ABD hissesi / Forex seçilmedi":"AYARLANMADI",false);return;
+    }
+    if(signature===twelveDataSubscriptionSignature&&twelveDataSocket)return;
+    twelveDataSubscriptionSignature=signature;
+    if(twelveDataSocket){const old=twelveDataSocket;twelveDataSocket=null;old.onclose=null;try{old.close(1000,"subscription update");}catch{}}
+    clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;connectTwelveDataSocket();
+  }
+  function saveTwelveDataKey(){
+    const key=$("twelveDataApiKey").value.trim();
+    if(!key){setSettingsMessage("Twelve Data API anahtarını gir.",true);return;}
+    try{localStorage.setItem(TWELVE_DATA_KEY,key);}catch{setSettingsMessage("API anahtarı bu telefona kaydedilemedi.",true);return;}
+    twelveDataAuthFailed=false;twelveDataSubscriptionSignature="";
+    setTwelveDataState("BAĞLANIYOR",false);
+    setSettingsMessage("Twelve Data anahtarı bu cihaza kaydedildi. ABD hisseleri ve BiQuote bağlantısı yoksa Forex yedek akışı başlatılıyor.");
+    syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
+  }
+
+  function marketDelayDescription(item){
+    if(item.marketGroup==="japan")return item.exchange==="NIKKEI"?"Nikkei · Yahoo Finance yaklaşık 30 dk gecikmeli":"Tokyo · Yahoo Finance yaklaşık 20 dk gecikmeli";
+    if(item.marketGroup==="germany")return "Xetra / DAX · Yahoo Finance yaklaşık 15 dk gecikmeli";
+    if(item.marketGroup==="usa")return "ABD piyasası · Yahoo Finance; gerçek zamanlılık borsa ve lisansa göre değişir";
+    return "Yahoo Finance · veri gecikmesi sembole göre değişebilir";
+  }
+  function marketStatusLabel(item){
+    if(item.type==="stock")return item.marketGroup==="japan"?"JAPONYA · GECİKMELİ":item.marketGroup==="germany"?"ALMANYA · GECİKMELİ":"ABD HİSSE";
+    if(item.type==="index")return item.marketGroup==="japan"?"JAPONYA ENDEKS":item.marketGroup==="germany"?"DAX · YAHOO":"ABD ENDEKS";
+    return item.type==="bist"?"BIST · YAHOO GECİKMELİ":item.type==="gold"?"GRAM ALTIN · HESAPLANAN REFERANS":item.type==="forex"?"FOREX · YAHOO":item.type==="commodity"?"EMTİA · YAHOO":item.provider==="binanceFutures"?"KRİPTO VADELİ · AKTİF":item.provider?.startsWith("okx")?"OKX · AKTİF":"KRİPTO · AKTİF";
+  }
+
+  function marketProviderLabel(item){
+    if(item.provider?.startsWith("binance")||item.exchange==="BINANCE"||item.exchange==="BINANCE PERP")return "Binance";
+    if(item.provider?.startsWith("okx"))return "OKX";
+    if(item.provider==="yahoo"||["bist","gold","forex","commodity","index","stock"].includes(item.type))return "Yahoo Finance";
+    return item.exchange||"";
+  }
+  function marketDisplayTicker(item){
+    if(item.type!=="crypto"||!item.pair)return item.ticker;
+    const pair=String(item.pair).replace(/-SWAP$/,"").replace(/-/g,"");
+    const currency=item.currency||"";
+    return currency&&pair.endsWith(currency)&&pair.length>currency.length
+      ?pair.slice(0,-currency.length)+"/"+currency:item.ticker;
+  }
   function renderInstrumentHeader(item,quote,lastBar) {
     $("instrumentAvatar").textContent=item.ticker.slice(0,2);
-    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="index"?"ABD ENDEKSLERİ":"KRİPTO · SPOT";
+    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="stock"?(item.marketGroup==="japan"?"JAPONYA · HİSSE":item.marketGroup==="germany"?"ALMANYA · HİSSE":"ABD · HİSSE"):item.type==="index"?(item.marketGroup==="japan"?"JAPONYA · ENDEKS":item.marketGroup==="germany"?"ALMANYA · ENDEKS":"ABD · ENDEKS"):"KRİPTO · "+marketProviderLabel(item).toLocaleUpperCase("tr-TR");
     $("instrumentName").textContent=item.name;
-    $("instrumentSymbol").textContent=item.id+" · "+item.currency;
     $("exchangeBadge").textContent=item.exchange;
-    $("chartTicker").textContent=item.ticker;
+    $("chartTicker").textContent=marketDisplayTicker(item);
+    $("chartSource").textContent=marketProviderLabel(item);
     const price = item.type==="bist" && quote?.price!=null ? Number(quote.price) :
       quote?.lastPrice!=null ? Number(quote.lastPrice) : lastBar?.close;
     $("lastPrice").textContent=Number.isFinite(price)?fmtPrice(price,item.decimals):"—";
@@ -1106,10 +1987,11 @@
     $("priceChange").className="quote-change"+(change>0?" up":change<0?" down":"");
     const hi = quote?.dayHigh ?? quote?.highPrice ?? quote?.high ?? lastBar?.high;
     const lo = quote?.dayLow ?? quote?.lowPrice ?? quote?.low ?? lastBar?.low;
-    const vol = quote?.volume ?? quote?.volume24h ?? lastBar?.volume;
+    const vol = quote?.quoteVolume ?? quote?.volume24h ?? quote?.volume;
     $("dayHigh").textContent=Number.isFinite(Number(hi))?fmtPrice(Number(hi),item.decimals):"—";
     $("dayLow").textContent=Number.isFinite(Number(lo))?fmtPrice(Number(lo),item.decimals):"—";
     $("dayVolume").textContent=Number.isFinite(Number(vol))?fmtCompact(Number(vol)):"—";
+    $("volumeCurrency").textContent=quote?.volumeCurrency||(item.type==="crypto"?item.currency||"":"");
     $("favoriteButton").classList.toggle("active",watchlist.includes(item.id));
     $("favoriteButton").textContent=watchlist.includes(item.id)?"★":"☆";
     document.title=item.ticker+" | BYBORA Market Desk";
@@ -1118,7 +2000,16 @@
   function filteredWatchlistIds(){
     return watchlist.filter(id=>{
       const item=instrument(id);if(!item)return false;
-      return activeFilter==="all"||(activeFilter==="bist"&&item.type==="bist")||(activeFilter==="crypto"&&item.type==="crypto")||(activeFilter==="gold"&&item.type==="gold")||(activeFilter==="forex"&&item.type==="forex")||(activeFilter==="commodity"&&item.type==="commodity")||(activeFilter==="index"&&item.type==="index");
+      return activeFilter==="all"||
+        (activeFilter==="bist"&&item.type==="bist")||
+        (activeFilter==="crypto"&&item.type==="crypto")||
+        (activeFilter==="gold"&&item.type==="gold")||
+        (activeFilter==="forex"&&item.type==="forex")||
+        (activeFilter==="commodity"&&item.type==="commodity")||
+        (activeFilter==="index"&&item.type==="index")||
+        (activeFilter==="usa"&&item.marketGroup==="usa")||
+        (activeFilter==="japan"&&item.marketGroup==="japan")||
+        (activeFilter==="germany"&&item.marketGroup==="germany");
     });
   }
   function moveWatchlistItem(id,delta){
@@ -1158,46 +2049,168 @@
     }catch(error){toast(error.message||"İzleme listesi dosyası okunamadı.");}
   }
 
+  function exportWorkspacesBackup(){
+    if(activeWorkspaceId)saveActiveWorkspace();
+    const ids=[...new Set([...Object.keys(workspacesBySymbol),...watchlist,activeSymbol])];
+    const metadata=ids.map(id=>{
+      const item=instrument(id)||ensureInstrument(id);
+      return item?{id:item.id,ticker:item.ticker,name:item.name,exchange:item.exchange,type:item.type,provider:item.provider,pair:item.pair,currency:item.currency,decimals:item.decimals,marketGroup:item.marketGroup,twelveDataSymbol:item.twelveDataSymbol}:null;
+    }).filter(Boolean);
+    const payload={
+      format:"BYBORA_MARKET_DESK_WORKSPACES",version:1,
+      exportedAt:new Date().toISOString(),symbols:metadata,
+      workspaces:JSON.parse(JSON.stringify(workspacesBySymbol))
+    };
+    if(!window.ByboraNative?.saveWorkspaceFile){toast("Android çalışma alanı dosya kaydetme desteği bulunamadı.");return;}
+    window.ByboraNative.saveWorkspaceFile(JSON.stringify(payload,null,2));
+  }
+  function importWorkspacesBackup(){
+    if(!window.ByboraNative?.openWorkspaceFile){toast("Android çalışma alanı dosya açma desteği bulunamadı.");return;}
+    window.ByboraNative.openWorkspaceFile();
+  }
+  function handleWorkspaceImport(jsonText){
+    try{
+      const payload=JSON.parse(String(jsonText||""));
+      if(payload?.format!=="BYBORA_MARKET_DESK_WORKSPACES"||!payload.workspaces||typeof payload.workspaces!=="object"||Array.isArray(payload.workspaces)){
+        throw new Error("Dosya geçerli bir BYBORA çalışma alanı yedeği değil.");
+      }
+      if(Array.isArray(payload.symbols)){
+        for(const meta of payload.symbols){
+          if(meta&&typeof meta.id==="string")registerMarketSymbols([{...meta}]);
+        }
+      }
+      let imported=0;
+      const next={...workspacesBySymbol};
+      for(const [symbol,list] of Object.entries(payload.workspaces)){
+        if(!Array.isArray(list)||!symbol||!ensureInstrument(symbol))continue;
+        const current=Array.isArray(next[symbol])?next[symbol]:[];
+        const byId=new Map(current.filter(w=>w&&typeof w.id==="string").map(w=>[w.id,w]));
+        for(const raw of list){
+          if(!raw||typeof raw!=="object"||typeof raw.id!=="string"||!raw.id)continue;
+          const interval=intervals.includes(raw.interval)?raw.interval:"15m";
+          const clean={
+            ...raw,id:raw.id.slice(0,100),
+            number:Math.max(1,Number(raw.number)||byId.size+1),
+            name:String(raw.name||("Çalışma Alanı ("+(byId.size+1)+")")).slice(0,36),
+            symbol,interval,chartType:raw.chartType==="line"?"line":"candles",
+            drawings:Array.isArray(raw.drawings)?raw.drawings.slice(0,300):[],
+            createdAt:Number(raw.createdAt)||Date.now(),updatedAt:Number(raw.updatedAt)||Date.now()
+          };
+          byId.set(clean.id,clean);imported++;
+        }
+        next[symbol]=[...byId.values()].slice(-40);
+      }
+      if(!imported)throw new Error("Dosyada içe aktarılabilecek çalışma alanı bulunamadı.");
+      workspacesBySymbol=next;saveWorkspaceIndex();renderWorkspaceNav();
+      if(activeWorkspaceId&&activeWorkspace())openWorkspace(activeWorkspaceId);
+      else if(activeWorkspaceId){activeWorkspaceId=null;showRawChart();}
+      toast(imported+" çalışma alanı içe aktarıldı.");
+    }catch(error){toast(error.message||"Çalışma alanı dosyası okunamadı.");}
+  }
+
   function loadWorkspaces(){
-    try{const value=JSON.parse(localStorage.getItem(WORKSPACES_KEY)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
-    catch{return {};}
+    try{
+      const stored=JSON.parse(localStorage.getItem(WORKSPACES_KEY)||"{}");
+      if(!stored||typeof stored!=="object"||Array.isArray(stored))return {};
+      let changed=false;
+      for(const [symbol,list] of Object.entries(stored)){
+        if(!Array.isArray(list)){delete stored[symbol];changed=true;continue;}
+        const clean=[],seenIds=new Set();
+        list.forEach((workspace,index)=>{
+          if(!workspace||typeof workspace!=="object"||typeof workspace.id!=="string"||!workspace.id||seenIds.has(workspace.id)){
+            changed=true;return;
+          }
+          seenIds.add(workspace.id);
+          const oldName=String(workspace.name||"");
+          const match=oldName.match(/Çalışma Alan(?:ım|ı)\s*\((\d+)\)/i);
+          const parsed=Number(match?.[1]);
+          const number=Number.isSafeInteger(Number(workspace.number))&&Number(workspace.number)>0
+            ?Number(workspace.number):(Number.isSafeInteger(parsed)&&parsed>0?parsed:index+1);
+          if(workspace.number!==number){workspace.number=number;changed=true;}
+          if(!oldName||/^Çalışma Alanım\s*\(/i.test(oldName)){
+            workspace.name="Çalışma Alanı ("+number+")";changed=true;
+          }
+          clean.push(workspace);
+        });
+        if(clean.length!==list.length)changed=true;
+        stored[symbol]=clean;
+      }
+      if(changed)localStorage.setItem(WORKSPACES_KEY,JSON.stringify(stored));
+      return stored;
+    }catch{return {};}
   }
   let workspacesBySymbol=loadWorkspaces();
   let activeWorkspaceId=null,workspaceChart=null,workspacePriceSeries=null,workspaceVolumeSeries=null;
   let workspaceChartType="candles",workspaceBars=[],workspaceDrawingMode=null,workspaceFirstPoint=null,workspaceDrawings=[],workspaceRuntime=[];
-  let workspaceInterval="15m",workspaceLoadBusy=false,workspaceLoadGeneration=0,workspaceCrossTimeframeDrawings=true;
-  let workspaceDraftPoints=[],workspaceDrag=null,workspaceSelectedDrawingIndex=-1,workspaceOverlayResizeObserver=null;
+  let workspaceInterval="15m",workspaceLoadBusy=false,workspaceLoadGeneration=0,workspaceLoadedInterval=null,workspaceLoadedWorkspaceId=null;
+  let workspaceDraftPoints=[],workspaceDrag=null,workspaceCreateGesture=null,workspaceDraftDrawing=null,workspaceSelectedDrawingIndex=-1,workspaceOverlayResizeObserver=null;
   function saveWorkspaceIndex(){try{localStorage.setItem(WORKSPACES_KEY,JSON.stringify(workspacesBySymbol));}catch{}}
   function symbolWorkspaces(symbol=activeSymbol){return Array.isArray(workspacesBySymbol[symbol])?workspacesBySymbol[symbol]:[];}
   function activeWorkspace(){return symbolWorkspaces().find(w=>w.id===activeWorkspaceId)||null;}
+  function workspaceDisplayName(workspace,index=0){
+    const name=String(workspace?.name||"").trim();
+    return name||"Çalışma Alanı ("+(Number(workspace?.number)||index+1)+")";
+  }
+  function nextWorkspaceNumber(list){
+    return list.reduce((max,workspace,index)=>{
+      const match=String(workspace?.name||"").match(/Çalışma Alan(?:ım|ı)\s*\((\d+)\)/i);
+      const number=Number(workspace?.number)||Number(match?.[1])||index+1;
+      return Math.max(max,number);
+    },0)+1;
+  }
   function renderWorkspaceNav(){
     const host=$("workspaceTabs");if(!host)return;host.innerHTML="";
     const list=symbolWorkspaces();
     list.forEach((workspace,index)=>{
+      const label=workspaceDisplayName(workspace,index);
+      if(workspace.name!==label)workspace.name=label;
       const button=document.createElement("button");button.type="button";button.className="chart-mode-tab"+(workspace.id===activeWorkspaceId?" active":"");
-      button.textContent=workspace.id===activeWorkspaceId?"Alanım ("+(index+1)+")":"Alan ("+(index+1)+")";
-      button.title=workspace.id===activeWorkspaceId?"Açık çalışma alanı: "+workspace.name:"Çalışma alanına geç: "+workspace.name;
+      button.textContent=label;button.title=label;
       button.addEventListener("click",()=>openWorkspace(workspace.id));host.appendChild(button);
     });
     $("rawChartMode").classList.toggle("active",!activeWorkspaceId);
-    $("rawChartMode").textContent="Ham";
-    $("rawChartMode").title="Ham Grafik";
-    $("createWorkspaceButton").textContent="+ Alan";
-    $("createWorkspaceButton").title=list.length?"Yeni çalışma alanı oluştur":"Çalışma Alanı Oluştur";
-    if(activeWorkspaceId){const ws=activeWorkspace();$("workspaceTitle").textContent=ws?.name||"Çalışma Alanım";}
+    const createButton=$("createWorkspaceButton");
+    createButton.textContent="Çalışma Alanı Oluştur";
+    createButton.hidden=false;
+    if(activeWorkspaceId){
+      const ws=activeWorkspace(),index=list.findIndex(item=>item.id===activeWorkspaceId);
+      $("workspaceTitle").textContent=ws?workspaceDisplayName(ws,index):"Çalışma Alanı";
+    }
+  }
+  function openWorkspaceRename(){
+    const workspace=activeWorkspace();if(!workspace)return;
+    $("workspaceNameInput").value=workspace.name||workspaceDisplayName(workspace);
+    $("workspaceTitleEdit").hidden=true;
+    $("workspaceRenameForm").hidden=false;
+    $("workspaceNameInput").focus();$("workspaceNameInput").select();
+  }
+  function closeWorkspaceRename(){
+    $("workspaceRenameForm").hidden=true;
+    $("workspaceTitleEdit").hidden=false;
+  }
+  function commitWorkspaceRename(event){
+    event.preventDefault();
+    const workspace=activeWorkspace();if(!workspace)return;
+    const name=$("workspaceNameInput").value.trim().slice(0,36);
+    if(!name){toast("Çalışma alanı adı boş bırakılamaz.");$("workspaceNameInput").focus();return;}
+    workspace.name=name;workspace.updatedAt=Date.now();
+    saveWorkspaceIndex();closeWorkspaceRename();renderWorkspaceNav();
+    toast("Çalışma alanı adı güncellendi.");
   }
   function createWorkspace(){
-    const list=symbolWorkspaces(),number=list.length+1;
+    const list=symbolWorkspaces();
     const id="ws-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
-    const workspace={id,name:"Çalışma Alanım ("+number+")",symbol:activeSymbol,interval:activeInterval,chartType:"candles",drawings:[],crossTimeframeDrawings:true,createdAt:Date.now(),updatedAt:Date.now()};
-    workspaceDraftPoints=[];workspaceSelectedDrawingIndex=-1;workspaceDrag=null;workspaceCrossTimeframeDrawings=true;
-    const setting=$("workspaceCrossTimeframeToggle");if(setting)setting.checked=true;
+    const number=nextWorkspaceNumber(list);
+    const workspace={id,number,name:"Çalışma Alanı ("+number+")",symbol:activeSymbol,interval:activeInterval,chartType:"candles",drawings:[],createdAt:Date.now(),updatedAt:Date.now()};
+    workspaceDraftPoints=[];workspaceSelectedDrawingIndex=-1;workspaceDrag=null;
     workspacesBySymbol[activeSymbol]=[...list,workspace];saveWorkspaceIndex();renderWorkspaceNav();openWorkspace(id);
   }
-
   function showRawChart(){
+    workspaceLoadGeneration++;
     if(activeWorkspaceId)saveActiveWorkspace();
-    activeWorkspaceId=null;workspaceDrawingMode=null;workspaceFirstPoint=null;
+    closeWorkspaceRename();
+    activeWorkspaceId=null;workspaceDrawingMode=null;workspaceFirstPoint=null;workspaceDraftPoints=[];workspaceDraftDrawing=null;workspaceCreateGesture=null;
+    const drawingOverlay=$("workspaceDrawingOverlay");if(drawingOverlay)drawingOverlay.classList.remove("drawing-enabled");
     $("workspacePanel").hidden=true;$("rawChartView").hidden=false;
     renderWorkspaceNav();
     if(chart){const host=$("priceChart");setTimeout(()=>{try{chart.resize(host.clientWidth,host.clientHeight);}catch{}},80);}
@@ -1205,10 +2218,10 @@
   async function openWorkspace(id){
     const workspace=symbolWorkspaces().find(w=>w.id===id);if(!workspace)return;
     if(activeWorkspaceId&&activeWorkspaceId!==id)saveActiveWorkspace();
+    closeWorkspaceRename();
     activeWorkspaceId=id;workspaceInterval=workspace.interval||activeInterval;workspaceChartType=workspace.chartType||"candles";
-    workspaceCrossTimeframeDrawings=workspace.crossTimeframeDrawings!==false;
-    workspaceDrawings=Array.isArray(workspace.drawings)?workspace.drawings.map(x=>({...x,interval:x.interval||workspace.interval||activeInterval})):[];workspaceDrawingMode=null;workspaceFirstPoint=null;workspaceDraftPoints=[];workspaceSelectedDrawingIndex=-1;workspaceDrag=null;
-    const setting=$("workspaceCrossTimeframeToggle");if(setting)setting.checked=workspaceCrossTimeframeDrawings;
+    workspaceDrawings=Array.isArray(workspace.drawings)?workspace.drawings.map(x=>({...x})):[];workspaceDrawingMode=null;workspaceFirstPoint=null;workspaceDraftPoints=[];workspaceDraftDrawing=null;workspaceCreateGesture=null;workspaceSelectedDrawingIndex=-1;workspaceDrag=null;
+    const overlay=$("workspaceDrawingOverlay");if(overlay)overlay.classList.remove("drawing-enabled");
     $("rawChartView").hidden=true;$("workspacePanel").hidden=false;
     $("workspaceTitle").textContent=workspace.name;
     document.querySelectorAll("[data-workspace-interval]").forEach(b=>b.classList.toggle("active",b.dataset.workspaceInterval===workspaceInterval));
@@ -1216,20 +2229,18 @@
     renderWorkspaceNav();renderWorkspaceDrawingList();
     await loadWorkspaceChart();
   }
-
   function saveActiveWorkspace(){
     const workspace=activeWorkspace();if(!workspace)return;
     workspace.interval=workspaceInterval;workspace.chartType=workspaceChartType;
-    workspace.crossTimeframeDrawings=workspaceCrossTimeframeDrawings;
     workspace.drawings=workspaceDrawings.map(d=>JSON.parse(JSON.stringify(d)));
     workspace.updatedAt=Date.now();saveWorkspaceIndex();renderWorkspaceNav();
   }
-
   function closeActiveWorkspace(){
     saveActiveWorkspace();showRawChart();toast("Ham grafik görünümüne dönüldü.");
   }
   function deleteActiveWorkspace(){
     const workspace=activeWorkspace();if(!workspace)return;
+    workspaceLoadGeneration++;
     const accepted=window.confirm('"'+workspace.name+'" çalışma alanı ve içindeki çizimler kalıcı olarak silinsin mi?');
     if(!accepted)return;
     workspacesBySymbol[activeSymbol]=symbolWorkspaces().filter(item=>item.id!==workspace.id);
@@ -1246,24 +2257,30 @@
     if(workspaceChart)return;
     if(!window.LightweightCharts)throw new Error("Grafik kütüphanesi yüklenemedi.");
     const L=window.LightweightCharts,host=$("workspacePriceChart"),overlay=$("workspaceDrawingOverlay");
+    const compactViewport=window.matchMedia("(max-width:760px)").matches;
     workspaceChart=L.createChart(host,{
       autoSize:true,
-      layout:{background:{type:L.ColorType.Solid,color:"#0a1220"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:10},
+      layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?8:10},
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,scaleMargins:{top:.08,bottom:.18}},
-      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:7,barSpacing:7,minBarSpacing:.5},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:76,scaleMargins:{top:.08,bottom:.18}},
+      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:compactViewport?0:7,barSpacing:7,minBarSpacing:.5},
       localization:{locale:"tr-TR"}
     });
-    workspaceChart.subscribeClick(onWorkspaceChartClick);
-    workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>renderWorkspaceDrawingOverlay());
+    workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>{refreshWorkspacePriceScale();renderWorkspaceDrawingOverlay();});
     if(overlay){
-      overlay.addEventListener("pointerdown",startWorkspaceDrawingDrag);
-      overlay.addEventListener("pointermove",moveWorkspaceDrawingDrag);
-      overlay.addEventListener("pointerup",finishWorkspaceDrawingDrag);
-      overlay.addEventListener("pointercancel",finishWorkspaceDrawingDrag);
+      overlay.addEventListener("pointerdown",startWorkspaceDrawingPointer);
+      overlay.addEventListener("pointermove",moveWorkspaceDrawingPointer);
+      overlay.addEventListener("pointerup",finishWorkspaceDrawingPointer);
+      overlay.addEventListener("pointercancel",finishWorkspaceDrawingPointer);
     }
     const container=$("workspaceChartContainer");
+    if(container){
+      container.addEventListener("dblclick",event=>{
+        const rect=container.getBoundingClientRect();
+        if(event.clientX>=rect.right-88)refreshWorkspacePriceScale();
+      });
+    }
     if(container&&window.ResizeObserver){
       workspaceOverlayResizeObserver=new ResizeObserver(()=>renderWorkspaceDrawingOverlay());
       workspaceOverlayResizeObserver.observe(container);
@@ -1274,69 +2291,194 @@
     const precision=chartPriceDecimals(item,last),priceFormat={type:"price",precision,minMove:Math.pow(10,-precision)};
     if(workspacePriceSeries){workspaceChart.removeSeries(workspacePriceSeries);workspacePriceSeries=null;}
     if(workspaceVolumeSeries){workspaceChart.removeSeries(workspaceVolumeSeries);workspaceVolumeSeries=null;}
+    const drawingAwareAutoscale=original=>{
+      const base=original(),drawingBounds=workspaceVisibleDrawingPriceBounds();
+      if(!drawingBounds)return base;
+      const baseMin=base?.priceRange?.minValue,baseMax=base?.priceRange?.maxValue;
+      const min=Math.min(Number.isFinite(baseMin)?baseMin:drawingBounds.min,drawingBounds.min);
+      const max=Math.max(Number.isFinite(baseMax)?baseMax:drawingBounds.max,drawingBounds.max);
+      const padding=(max-min)*.012||Math.max(Math.abs(max)*.0005,1e-8);
+      return {priceRange:{minValue:min-padding,maxValue:max+padding},...(base?.margins?{margins:base.margins}:{})};
+    };
     workspacePriceSeries=workspaceChart.addSeries(workspaceChartType==="candles"?L.CandlestickSeries:L.LineSeries,
       workspaceChartType==="candles"
-      ?{upColor:"#28cda0",downColor:"#f06479",borderUpColor:"#28cda0",borderDownColor:"#f06479",wickUpColor:"#28cda0",wickDownColor:"#f06479",priceFormat,priceLineVisible:true,lastValueVisible:true}
-      :{color:"#55c9e8",lineWidth:2,priceFormat,priceLineVisible:true,lastValueVisible:true,crosshairMarkerVisible:true});
+      ?{upColor:"#28cda0",downColor:"#f06479",borderUpColor:"#28cda0",borderDownColor:"#f06479",wickUpColor:"#28cda0",wickDownColor:"#f06479",priceFormat,priceLineVisible:true,lastValueVisible:true,autoscaleInfoProvider:drawingAwareAutoscale}
+      :{color:"#55c9e8",lineWidth:2,priceFormat,priceLineVisible:true,lastValueVisible:true,crosshairMarkerVisible:true,autoscaleInfoProvider:drawingAwareAutoscale});
     if(workspaceChartType==="candles")workspacePriceSeries.setData(workspaceBars);
     else workspacePriceSeries.setData(workspaceBars.map(b=>({time:b.time,value:b.close})));
     workspaceVolumeSeries=workspaceChart.addSeries(L.HistogramSeries,{priceFormat:{type:"volume"},priceScaleId:"volume",lastValueVisible:false,priceLineVisible:false});
     workspaceVolumeSeries.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0},visible:false});
     workspaceVolumeSeries.setData(workspaceBars.map(b=>({time:b.time,value:b.volume||0,color:b.close>=b.open?"rgba(53,214,160,.28)":"rgba(255,113,134,.28)"})));
+    refreshWorkspacePriceScale();
   }
+  function workspaceVisibleDrawingPriceBounds(){
+    if(!workspaceChart||!workspaceBars.length||!workspaceDrawings.length)return null;
+    const logical=workspaceChart.timeScale().getVisibleLogicalRange();
+    const fromIndex=Math.max(0,Math.min(workspaceBars.length-1,Math.floor(logical?.from??0)));
+    const toIndex=Math.max(fromIndex,Math.min(workspaceBars.length-1,Math.ceil(logical?.to??(workspaceBars.length-1))));
+    const visibleStart=workspaceTimeNumber(workspaceBars[fromIndex].time);
+    const visibleEnd=workspaceTimeNumber(workspaceBars[toIndex].time);
+    if(!Number.isFinite(visibleStart)||!Number.isFinite(visibleEnd))return null;
+    let min=Infinity,max=-Infinity;
+    const add=value=>{const price=Number(value);if(Number.isFinite(price)){min=Math.min(min,price);max=Math.max(max,price);}};
+    const addSegment=(first,second)=>{
+      if(!first||!second)return;
+      const t1=workspaceTimeNumber(first.time),t2=workspaceTimeNumber(second.time),v1=Number(first.value),v2=Number(second.value);
+      if(![t1,t2,v1,v2].every(Number.isFinite))return;
+      if(t1===t2){if(t1>=visibleStart&&t1<=visibleEnd){add(v1);add(v2);}return;}
+      const start=Math.max(Math.min(t1,t2),visibleStart),end=Math.min(Math.max(t1,t2),visibleEnd);
+      if(start>end)return;
+      const valueAt=time=>v1+(v2-v1)*((time-t1)/(t2-t1));
+      add(valueAt(start));add(valueAt(end));
+    };
+    workspaceDrawings.forEach(drawing=>{
+      const points=Array.isArray(drawing.points)?drawing.points:[];
+      if(drawing.type==="horizontal"){add(drawing.price);return;}
+      if(drawing.type==="fib"){(workspaceFibLevels(drawing)||[]).forEach(level=>add(level.price));return;}
+      if(drawing.type==="trend"&&points.length>=2){addSegment(points[0],points[1]);return;}
+      if(drawing.type==="trendChannel"&&points.length>=3){
+        const [a,b,c]=points;
+        addSegment(a,b);
+        addSegment(c,{time:workspaceTimeNumber(c.time)+(workspaceTimeNumber(b.time)-workspaceTimeNumber(a.time)),value:Number(c.value)+(Number(b.value)-Number(a.value))});
+        return;
+      }
+      if(["percent","rect","roundRect","circle","ellipse"].includes(drawing.type)&&points.length>=2){
+        const times=points.map(point=>workspaceTimeNumber(point.time)).filter(Number.isFinite);
+        if(times.length&&Math.max(...times)>=visibleStart&&Math.min(...times)<=visibleEnd)points.forEach(point=>add(point.value));
+        return;
+      }
+      points.forEach(point=>{const time=workspaceTimeNumber(point.time);if(time>=visibleStart&&time<=visibleEnd)add(point.value);});
+    });
+    return Number.isFinite(min)&&Number.isFinite(max)?{min,max}:null;
+  }
+  function refreshWorkspacePriceScale(){
+    if(!workspacePriceSeries)return;
+    try{workspacePriceSeries.priceScale().applyOptions({autoScale:true});}catch{}
+  }
+  function updateWorkspaceDrawingScaleSeries(){refreshWorkspacePriceScale();}
   function workspaceTimeNumber(time){
     if(typeof time==="number")return time;
     if(time&&typeof time==="object"&&Number.isFinite(Number(time.year)))return Math.floor(Date.UTC(Number(time.year),Number(time.month)-1,Number(time.day))/1000);
     const parsed=Number(time);return Number.isFinite(parsed)?parsed:NaN;
   }
-  function workspaceDrawingTimeCoordinate(time){
-    const target=workspaceTimeNumber(time),source=workspaceBars,scale=workspaceChart?.timeScale();
-    if(!Number.isFinite(target)||!scale||!Array.isArray(source)||!source.length)return NaN;
+  function workspaceNominalBarInterval(source=workspaceBars){
+    const intervals=[];
+    for(let index=1;index<source.length;index++){
+      const previous=workspaceTimeNumber(source[index-1]?.time),current=workspaceTimeNumber(source[index]?.time);
+      const delta=current-previous;
+      if(Number.isFinite(delta)&&delta>0)intervals.push(delta);
+    }
+    if(intervals.length){
+      intervals.sort((a,b)=>a-b);
+      const middle=Math.floor(intervals.length/2);
+      return intervals.length%2?intervals[middle]:(intervals[middle-1]+intervals[middle])/2;
+    }
+    const raw=String(workspaceInterval||"15m");
+    if(raw==="1M")return 30*86400;
+    const match=raw.match(/^(\d+)(m|h|d|w)$/i);
+    if(!match)return 86400;
+    const amount=Number(match[1]),unit=match[2].toLowerCase();
+    const seconds=unit==="m"?60:unit==="h"?3600:unit==="d"?86400:604800;
+    return amount*seconds;
+  }
+  function workspaceLogicalIndexForTime(time,source=workspaceBars){
+    const target=workspaceTimeNumber(time);
+    if(!Number.isFinite(target)||!Array.isArray(source)||!source.length)return NaN;
     let low=0,high=source.length-1;
     while(low<=high){
-      const mid=(low+high)>>1,stamp=workspaceTimeNumber(source[mid].time);
-      if(stamp===target){
-        const exact=scale.timeToCoordinate(source[mid].time);
-        if(Number.isFinite(exact))return exact;
-        return typeof scale.logicalToCoordinate==="function"?scale.logicalToCoordinate(mid):NaN;
-      }
-      if(stamp<target)low=mid+1;else high=mid-1;
+      const middle=(low+high)>>1,stamp=workspaceTimeNumber(source[middle].time);
+      if(stamp===target)return middle;
+      if(stamp<target)low=middle+1;else high=middle-1;
     }
-    const deltas=[];
-    const sampleIndices=[...Array(Math.min(32,source.length-1))].map((_,i)=>i+1);
-    for(let i=Math.max(1,source.length-32);i<source.length;i++)sampleIndices.push(i);
-    [...new Set(sampleIndices)].forEach(i=>{
-      const delta=workspaceTimeNumber(source[i].time)-workspaceTimeNumber(source[i-1].time);
-      if(Number.isFinite(delta)&&delta>0)deltas.push(delta);
-    });
-    deltas.sort((a,b)=>a-b);
-    const intervalSeconds={"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000}[workspaceInterval]||900;
-    const step=deltas.length?deltas[Math.floor(deltas.length/2)]:intervalSeconds;
-    let logicalIndex;
-    if(high<0)logicalIndex=(target-workspaceTimeNumber(source[0].time))/step;
-    else if(low>=source.length)logicalIndex=source.length-1+(target-workspaceTimeNumber(source[source.length-1].time))/step;
-    else{
-      const leftTime=workspaceTimeNumber(source[high].time),rightTime=workspaceTimeNumber(source[low].time);
-      const ratio=rightTime>leftTime?(target-leftTime)/(rightTime-leftTime):0;
-      logicalIndex=high+ratio;
-    }
-    if(typeof scale.logicalToCoordinate==="function"){
-      const x=scale.logicalToCoordinate(logicalIndex);
-      if(Number.isFinite(x))return x;
-    }
+    const interval=workspaceNominalBarInterval(source);
+    if(!Number.isFinite(interval)||interval<=0)return NaN;
     if(high<0){
-      const first=scale.timeToCoordinate(source[0].time),next=scale.timeToCoordinate(source[Math.min(1,source.length-1)].time);
-      const spacing=Number.isFinite(first)&&Number.isFinite(next)?next-first:7;
-      return Number.isFinite(first)?first+logicalIndex*spacing:NaN;
+      const first=workspaceTimeNumber(source[0].time);
+      return (target-first)/interval;
     }
     if(low>=source.length){
-      const lastIndex=source.length-1,last=scale.timeToCoordinate(source[lastIndex].time),before=scale.timeToCoordinate(source[Math.max(0,lastIndex-1)].time);
-      const spacing=Number.isFinite(last)&&Number.isFinite(before)?last-before:7;
-      return Number.isFinite(last)?last+(logicalIndex-lastIndex)*spacing:NaN;
+      const lastIndex=source.length-1,last=workspaceTimeNumber(source[lastIndex].time);
+      return lastIndex+(target-last)/interval;
     }
-    const left=scale.timeToCoordinate(source[high].time),right=scale.timeToCoordinate(source[low].time);
-    const ratio=logicalIndex-high;
-    return Number.isFinite(left)&&Number.isFinite(right)?left+(right-left)*ratio:NaN;
+    const first=workspaceTimeNumber(source[high].time),second=workspaceTimeNumber(source[low].time);
+    if(!Number.isFinite(first)||!Number.isFinite(second)||second<=first)return NaN;
+    return high+(target-first)/(second-first);
+  }
+  function workspaceTimeForLogicalIndex(logicalIndex,source=workspaceBars){
+    if(!Number.isFinite(logicalIndex)||!Array.isArray(source)||!source.length)return NaN;
+    const lastIndex=source.length-1,interval=workspaceNominalBarInterval(source);
+    const firstTime=workspaceTimeNumber(source[0].time),lastTime=workspaceTimeNumber(source[lastIndex].time);
+    if(!Number.isFinite(firstTime)||!Number.isFinite(lastTime))return NaN;
+    if(logicalIndex<0)return firstTime+logicalIndex*interval;
+    if(logicalIndex>lastIndex)return lastTime+(logicalIndex-lastIndex)*interval;
+    if(logicalIndex>=lastIndex)return lastTime;
+    const left=Math.floor(logicalIndex),fraction=logicalIndex-left;
+    const t1=workspaceTimeNumber(source[left].time),t2=workspaceTimeNumber(source[left+1].time);
+    return Number.isFinite(t1)&&Number.isFinite(t2)?t1+(t2-t1)*fraction:NaN;
+  }
+  function workspaceTimeFromCoordinate(x){
+    const scale=workspaceChart?.timeScale(),source=workspaceBars;
+    if(!scale||!Array.isArray(source)||!source.length)return NaN;
+    if(typeof scale.coordinateToLogical==="function"){
+      const logicalIndex=scale.coordinateToLogical(x);
+      if(Number.isFinite(logicalIndex)){
+        const time=workspaceTimeForLogicalIndex(logicalIndex,source);
+        if(Number.isFinite(time))return time;
+      }
+    }
+    return workspaceTimeNumber(scale.coordinateToTime(x));
+  }
+  function workspaceDrawingTimeCoordinate(time){
+    const target=workspaceTimeNumber(time),scale=workspaceChart?.timeScale(),source=workspaceBars;
+    if(!Number.isFinite(target)||!scale||!Array.isArray(source)||source.length<2)return NaN;
+    // Resolve a drawing timestamp against the actual candle timestamps first.
+    // Interpolate between adjacent candle centres in pixel space. This avoids
+    // logicalToCoordinate collapsing out-of-range/fractional anchors at an edge.
+    let low=0,high=source.length-1;
+    while(low<=high){
+      const middle=(low+high)>>1,stamp=workspaceTimeNumber(source[middle].time);
+      if(stamp===target){
+        const exactX=scale.timeToCoordinate(source[middle].time);
+        return Number.isFinite(exactX)?exactX:scale.logicalToCoordinate(middle);
+      }
+      if(stamp<target)low=middle+1;else high=middle-1;
+    }
+    let left,right;
+    if(high<0){left=0;right=1;}
+    else if(low>=source.length){left=source.length-2;right=source.length-1;}
+    else{left=high;right=low;}
+    const t1=workspaceTimeNumber(source[left].time),t2=workspaceTimeNumber(source[right].time);
+    if(!Number.isFinite(t1)||!Number.isFinite(t2)||t2<=t1)return NaN;
+    const x1=scale.timeToCoordinate(source[left].time),x2=scale.timeToCoordinate(source[right].time);
+    if(!Number.isFinite(x1)||!Number.isFinite(x2))return NaN;
+    const ratio=(target-t1)/(t2-t1);
+    return x1+(x2-x1)*ratio;
+  }
+
+  function workspaceDrawingLogicalBounds(source=workspaceBars){
+    if(!Array.isArray(source)||source.length<2||!workspaceDrawings.length)return null;
+    let from=Infinity,to=-Infinity;
+    workspaceDrawings.forEach(drawing=>{
+      const points=Array.isArray(drawing.points)?drawing.points:[];
+      points.forEach(point=>{
+        const index=workspaceLogicalIndexForTime(point?.time,source);
+        if(Number.isFinite(index)){from=Math.min(from,index);to=Math.max(to,index);}
+      });
+    });
+    return Number.isFinite(from)&&Number.isFinite(to)?{from,to}:null;
+  }
+
+  function workspaceIncludeDrawingsInVisibleRange(){
+    if(!workspaceChart||!workspaceBars.length)return;
+    const drawings=workspaceDrawingLogicalBounds(workspaceBars);
+    const visible=workspaceChart.timeScale().getVisibleLogicalRange();
+    if(!drawings||!visible)return;
+    const padding=2;
+    const from=Math.min(visible.from,drawings.from-padding);
+    const to=Math.max(visible.to,drawings.to+padding);
+    if(from<visible.from-0.5||to>visible.to+0.5){
+      try{workspaceChart.timeScale().setVisibleLogicalRange({from,to});}catch{}
+    }
   }
   function workspaceDrawingPoint(point){
     if(!point||!workspaceChart||!workspacePriceSeries)return null;
@@ -1344,7 +2486,6 @@
     const y=workspacePriceSeries.priceToCoordinate(Number(point.value));
     return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
   }
-
   function workspaceFibLevels(drawing){
     if(Array.isArray(drawing.points)&&drawing.points.length>=2){
       const first=Number(drawing.points[0].value),second=Number(drawing.points[1].value);
@@ -1364,181 +2505,244 @@
     if(handle!==null)node.dataset.drawingHandle=String(handle);
     $("workspaceDrawingOverlay").appendChild(node);return node;
   }
-  function workspaceAddLine(x1,y1,x2,y2,index,handle="body",color="#e8bd68",width=1.35){
-    // The wide transparent stroke is only a touch target; the visible line remains hairline-thin.
-    workspaceSvg("line",{x1,y1,x2,y2,stroke:"rgba(0,0,0,0)","stroke-width":14,"stroke-linecap":"round","vector-effect":"non-scaling-stroke","pointer-events":"stroke"},index,handle);
-    workspaceSvg("line",{x1,y1,x2,y2,stroke:color,"stroke-width":width,"stroke-linecap":"butt","vector-effect":"non-scaling-stroke","pointer-events":"none"},null);
+  function workspaceAddLine(x1,y1,x2,y2,index,handle="body",color="#e8bd68",width=2){
+    workspaceSvg("line",{x1,y1,x2,y2,stroke:color,"stroke-width":Math.max(12,width+10),"stroke-linecap":"round",opacity:.012,"vector-effect":"non-scaling-stroke","pointer-events":"stroke"},index,handle);
+    workspaceSvg("line",{x1,y1,x2,y2,stroke:color,"stroke-width":Math.min(1.25,width),"stroke-linecap":"round","vector-effect":"non-scaling-stroke","pointer-events":"none"},null);
   }
   function workspaceAddHandle(x,y,index,handle){
-    workspaceSvg("circle",{cx:x,cy:y,r:5,fill:"#0a1220",stroke:"#f3c976","stroke-width":1.25,"vector-effect":"non-scaling-stroke","pointer-events":"all"},index,handle);
+    workspaceSvg("circle",{cx:x,cy:y,r:10,fill:"#ffffff",opacity:.012,stroke:"none","pointer-events":"all"},index,handle);
+    workspaceSvg("circle",{cx:x,cy:y,r:3.5,fill:"#13253a",stroke:"#f3c976","stroke-width":1.2,"vector-effect":"non-scaling-stroke","pointer-events":"none"},null);
   }
   function renderWorkspaceDrawingOverlay(){
     const svg=$("workspaceDrawingOverlay"),container=$("workspaceChartContainer");
     if(!svg||!container||!workspaceChart||!workspacePriceSeries)return;
     const width=container.clientWidth,height=container.clientHeight;if(!width||!height)return;
     svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width",String(width));svg.setAttribute("height",String(height));svg.innerHTML="";
-    workspaceDrawings.forEach((drawing,index)=>{
-      if(!workspaceCrossTimeframeDrawings&&drawing.interval&&drawing.interval!==workspaceInterval)return;
+    const renderList=workspaceDraftDrawing?[...workspaceDrawings,workspaceDraftDrawing]:workspaceDrawings;
+    renderList.forEach((drawing,index)=>{
+      const draft=index>=workspaceDrawings.length,drawIndex=draft?null:index;
       const color=drawing.color||"#e8bd68",points=Array.isArray(drawing.points)?drawing.points:[],coords=points.map(workspaceDrawingPoint);
       if(drawing.type==="horizontal"){
         const y=workspacePriceSeries.priceToCoordinate(Number(drawing.price));if(!Number.isFinite(y))return;
-        workspaceAddLine(0,y,width-58,y,index,"body",color,1.1);
-        if(workspaceSelectedDrawingIndex===index)workspaceAddHandle((width-58)*.5,y,index,"body");
+        workspaceAddLine(0,y,width,y,drawIndex,"body",color,1.1);
+        if(!draft)workspaceAddHandle(width*.5,y,index,"body");
         return;
       }
       if(drawing.type==="fib"){
         const levels=workspaceFibLevels(drawing),hasAnchors=coords.length>=2&&coords[0]&&coords[1];
-        const plotWidth=Math.max(30,width-62);
-        let x1=0,x2=plotWidth;
-        if(hasAnchors){x1=Math.max(0,Math.min(coords[0].x,coords[1].x));x2=Math.min(plotWidth,Math.max(coords[0].x,coords[1].x));}
-        const decimals=instrument()?.decimals||2;
+        let x1=0;
+        if(hasAnchors)x1=Math.min(coords[0].x,coords[1].x);
+        const x2=Math.max(x1+18,width-78),labelX=x2+3,labelWidth=Math.max(35,width-labelX-3);
+        const precision=instrument()?.decimals||2;
         levels.forEach(level=>{
-          const price=Number(level.price),y=workspacePriceSeries.priceToCoordinate(price);if(!Number.isFinite(y))return;
-          workspaceAddLine(x1,y,x2,y,index,"body",color,1.05);
-          const label=workspaceSvg("text",{x:plotWidth-5,y:y-4,fill:color,"font-size":8.5,"font-family":"DM Mono,monospace","text-anchor":"end","paint-order":"stroke","stroke":"#0a1220","stroke-width":3,"stroke-linejoin":"round","pointer-events":"none"},null);
-          label.textContent=(level.label||"Fib")+"  ·  "+fmtPrice(price,decimals);
+          const y=workspacePriceSeries.priceToCoordinate(Number(level.price));if(!Number.isFinite(y))return;
+          workspaceAddLine(x1,y,x2,y,drawIndex,"body",color,.95);
+          workspaceSvg("rect",{x:labelX,y:y-6,width:labelWidth,height:12,rx:2,fill:"#070a0f",opacity:.94,"pointer-events":"none"},null);
+          const label=workspaceSvg("text",{x:labelX+3,y:y+2.5,fill:color,"font-size":7.5,"font-family":"DM Sans,monospace","pointer-events":"none"},null);
+          label.textContent=(level.label||"Fib")+"  "+fmtPrice(Number(level.price),precision);
         });
-        if(hasAnchors&&workspaceSelectedDrawingIndex===index){workspaceAddHandle(coords[0].x,coords[0].y,index,0);workspaceAddHandle(coords[1].x,coords[1].y,index,1);}
+        if(hasAnchors&&!draft){workspaceAddHandle(coords[0].x,coords[0].y,index,0);workspaceAddHandle(coords[1].x,coords[1].y,index,1);}
         return;
       }
-      if(drawing.type==="trend"&&coords.length>=2&&coords[0]&&coords[1]){
-        workspaceAddLine(coords[0].x,coords[0].y,coords[1].x,coords[1].y,index,"body",color,1.3);
-      }else if(drawing.type==="trendChannel"&&points.length>=3&&coords[0]&&coords[1]&&coords[2]){
-        const a=coords[0],b=coords[1],c=coords[2];
-        const deltaTime=Number(points[1].time)-Number(points[0].time);
-        const deltaValue=Number(points[1].value)-Number(points[0].value);
-        const endPoint=workspaceDrawingPoint({time:Number(points[2].time)+deltaTime,value:Number(points[2].value)+deltaValue});
-        if(!endPoint)return;
-        workspaceSvg("polygon",{points:[a.x+","+a.y,b.x+","+b.y,endPoint.x+","+endPoint.y,c.x+","+c.y].join(" "),fill:"rgba(232,189,104,.035)",stroke:color,"stroke-width":1.1,"vector-effect":"non-scaling-stroke","pointer-events":"all"},index,"body");
-        workspaceAddLine(a.x,a.y,b.x,b.y,index,"body",color,1.25);
-        workspaceAddLine(c.x,c.y,endPoint.x,endPoint.y,index,"body",color,1.25);
-      }else if(["rect","roundRect","circle","ellipse"].includes(drawing.type)&&coords.length>=2&&coords[0]&&coords[1]){
+      if(coords.some(point=>!point))return;
+      if(drawing.type==="trend"&&coords.length>=2){
+        workspaceAddLine(coords[0].x,coords[0].y,coords[1].x,coords[1].y,drawIndex,"body",color,1.1);
+      }else if(drawing.type==="trendChannel"&&coords.length>=3){
+        const [first,second,third]=points;
+        const firstTime=workspaceTimeNumber(first.time),secondTime=workspaceTimeNumber(second.time),thirdTime=workspaceTimeNumber(third.time);
+        const firstValue=Number(first.value),secondValue=Number(second.value),thirdValue=Number(third.value);
+        const offsetTime=thirdTime-firstTime,offsetValue=thirdValue-firstValue;
+        const farPoint={time:secondTime+offsetTime,value:secondValue+offsetValue};
+        const farCoord=workspaceDrawingPoint(farPoint);
+        if(!farCoord)return;
+        const a=coords[0],b=coords[1],c=coords[2],d=farCoord;
+        workspaceSvg("polygon",{points:[a.x+","+a.y,b.x+","+b.y,d.x+","+d.y,c.x+","+c.y].join(" "),fill:"rgba(232,189,104,.055)",stroke:"none","pointer-events":"all"},drawIndex,"body");
+        for(let level=0;level<4;level++){
+          const ratio=level/3;
+          const start=workspaceDrawingPoint({time:firstTime+offsetTime*ratio,value:firstValue+offsetValue*ratio});
+          const end=workspaceDrawingPoint({time:secondTime+offsetTime*ratio,value:secondValue+offsetValue*ratio});
+          if(start&&end)workspaceAddLine(start.x,start.y,end.x,end.y,drawIndex,"body",color,level===0||level===3?1.15:.85);
+        }
+      }else if(["rect","roundRect","circle","ellipse"].includes(drawing.type)&&coords.length>=2){
         const a=coords[0],b=coords[1],x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(a.x-b.x),h=Math.abs(a.y-b.y);
         if(drawing.type==="circle"){
-          const r=Math.min(w,h)/2;workspaceSvg("circle",{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,r,fill:"rgba(232,189,104,.025)",stroke:color,"stroke-width":1.15,"vector-effect":"non-scaling-stroke","pointer-events":"all"},index,"body");
+          const r=Math.min(w,h)/2;workspaceSvg("circle",{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,r,fill:"rgba(232,189,104,.045)",stroke:color,"stroke-width":1.1,"vector-effect":"non-scaling-stroke","pointer-events":"all"},drawIndex,"body");
         }else if(drawing.type==="ellipse"){
-          workspaceSvg("ellipse",{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,rx:w/2,ry:h/2,fill:"rgba(232,189,104,.025)",stroke:color,"stroke-width":1.15,"vector-effect":"non-scaling-stroke","pointer-events":"all"},index,"body");
+          workspaceSvg("ellipse",{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,rx:w/2,ry:h/2,fill:"rgba(232,189,104,.045)",stroke:color,"stroke-width":1.1,"vector-effect":"non-scaling-stroke","pointer-events":"all"},drawIndex,"body");
         }else{
-          workspaceSvg("rect",{x,y,width:w,height:h,rx:drawing.type==="roundRect"?12:0,ry:drawing.type==="roundRect"?12:0,fill:"rgba(232,189,104,.025)",stroke:color,"stroke-width":1.15,"vector-effect":"non-scaling-stroke","pointer-events":"all"},index,"body");
+          workspaceSvg("rect",{x,y,width:w,height:h,rx:drawing.type==="roundRect"?8:0,ry:drawing.type==="roundRect"?8:0,fill:"rgba(232,189,104,.045)",stroke:color,"stroke-width":1.1,"vector-effect":"non-scaling-stroke","pointer-events":"all"},drawIndex,"body");
         }
-      }else if(drawing.type==="percent"&&coords.length>=2&&coords[0]&&coords[1]){
+      }else if(drawing.type==="percent"&&coords.length>=2){
         const a=coords[0],b=coords[1],delta=Number(points[1].value)-Number(points[0].value),pct=Number(points[0].value)?delta/Number(points[0].value)*100:0;
-        workspaceAddLine(a.x,a.y,b.x,b.y,index,"body",color,2);
-        const label=workspaceSvg("text",{x:(a.x+b.x)/2+7,y:(a.y+b.y)/2-9,fill:color,"font-size":11,"font-weight":700,"font-family":"DM Mono,monospace","pointer-events":"all"},index,"body");
+        workspaceAddLine(a.x,a.y,b.x,b.y,drawIndex,"body",color,1.1);
+        const label=workspaceSvg("text",{x:(a.x+b.x)/2+7,y:(a.y+b.y)/2-9,fill:color,"font-size":9,"font-weight":650,"font-family":"DM Sans,monospace","pointer-events":"all"},drawIndex,"body");
         label.textContent=(pct>=0?"+":"")+pct.toFixed(2)+"% · "+(delta>=0?"+":"")+fmtPrice(delta,instrument()?.decimals||2);
-      }else if(!["trend","trendChannel"].includes(drawing.type)){
-        return;
       }
-      if(workspaceSelectedDrawingIndex===index){
+      if(!draft&&workspaceSelectedDrawingIndex===index){
         points.forEach((point,pointIndex)=>{if(coords[pointIndex])workspaceAddHandle(coords[pointIndex].x,coords[pointIndex].y,index,pointIndex);});
       }
     });
   }
-
-  function restoreWorkspaceDrawings(){renderWorkspaceDrawingOverlay();}
-  async function fetchBinanceWorkspaceHistory(pair,interval,requiredBars,futures=false){
-    const endpoint=futures?BINANCE_FUTURES+"/fapi/v1/klines":BINANCE+"/klines";
-    const limit=Math.max(1000,Math.min(30000,Math.round(requiredBars)||1000));
-    const collected=[];let endTime=null,pages=0;
-    const maximumPages=Math.ceil(limit/1000)+1;
-    while(collected.length<limit&&pages<maximumPages){
-      const url=new URL(endpoint);url.searchParams.set("symbol",pair);url.searchParams.set("interval",mapBinanceInterval(interval));url.searchParams.set("limit","1000");
-      if(Number.isFinite(endTime))url.searchParams.set("endTime",String(endTime));
-      const response=await fetch(url.toString(),{cache:"no-store"});
-      if(!response.ok)throw new Error("Çalışma alanı için ek Binance mumları alınamadı ("+response.status+").");
-      const raw=await response.json();if(!Array.isArray(raw)||!raw.length)break;
-      const page=raw.map(row=>({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5])||0})).filter(row=>Number.isFinite(row.time)&&Number.isFinite(row.close));
-      if(!page.length)break;collected.unshift(...page);
-      const oldest=Number(raw[0]?.[0]);if(!Number.isFinite(oldest)||oldest<=0)break;
-      const nextEnd=oldest-1;if(Number.isFinite(endTime)&&nextEnd>=endTime)break;
-      endTime=nextEnd;pages++;if(raw.length<1000)break;
-    }
-    const unique=new Map();collected.forEach(row=>unique.set(row.time,row));
-    return [...unique.values()].sort((a,b)=>a.time-b.time).slice(-limit);
-  }
-  async function getWorkspaceMarketData(item,interval){
-    const result=await getMarketData(item,interval);
-    if(item.type!=="crypto"||(item.provider&&item.provider!=="binanceSpot"&&item.provider!=="binanceFutures"))return result;
-    const baseBars=result.bars||[],lastTime=baseBars[baseBars.length-1]?.time;if(!Number.isFinite(lastTime))return result;
-    const step={"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000}[interval]||900;
-    const anchorTimes=workspaceDrawings.flatMap(d=>(Array.isArray(d.points)?d.points:[]).map(p=>Number(p.time))).filter(Number.isFinite);
-    const earliest=anchorTimes.length?Math.min(...anchorTimes):lastTime;
-    const needed=Math.ceil(Math.max(0,lastTime-earliest)/step)+100,defaults=interval==="1m"?15000:interval==="5m"?3200:1000;
-    const required=Math.min(30000,Math.max(defaults,needed));if(required<=baseBars.length)return result;
-    try{const extended=await fetchBinanceWorkspaceHistory(item.pair,interval,required,item.provider==="binanceFutures");if(extended.length>baseBars.length)result.bars=extended;}
-    catch(error){console.warn("Çalışma alanı geçmişi genişletilemedi; mevcut mumlar kullanılacak.",error);}
-    return result;
+  function restoreWorkspaceDrawings(syncPriceScale=true){
+    if(syncPriceScale)updateWorkspaceDrawingScaleSeries();
+    renderWorkspaceDrawingOverlay();
   }
   async function loadWorkspaceChart(){
     const workspace=activeWorkspace();if(!workspace)return;
     const requestId=++workspaceLoadGeneration,requestWorkspaceId=workspace.id,requestInterval=workspaceInterval;
-    workspaceLoadBusy=true;$("workspaceChartStatus").textContent="VERİ YÜKLENİYOR";
+    // Capture the visible date window before replacing the bars. Re-fitting all
+    // history on every timeframe switch zoomed the chart out by years and made
+    // recent drawings collapse against the far-right edge.
+    let previousTimeRange=null;
+    if(workspaceChart&&workspaceBars.length&&workspaceLoadedWorkspaceId===requestWorkspaceId){
+      try{
+        const visible=workspaceChart.timeScale().getVisibleLogicalRange();
+        if(visible){
+          const from=workspaceTimeForLogicalIndex(visible.from,workspaceBars);
+          const to=workspaceTimeForLogicalIndex(visible.to,workspaceBars);
+          if(Number.isFinite(from)&&Number.isFinite(to)&&to>from)previousTimeRange={from,to};
+        }
+      }catch{}
+    }
+    workspaceLoadBusy=true;$("workspaceChartStatus").textContent="";
     try{
       ensureWorkspaceChart();
       const item=instrument(workspace.symbol);if(!item)throw new Error("Bu çalışma alanının sembolü bulunamadı.");
-      const result=await getWorkspaceMarketData(item,requestInterval);
+      const result=await getMarketData(item,requestInterval);
       if(requestId!==workspaceLoadGeneration||activeWorkspaceId!==requestWorkspaceId||workspaceInterval!==requestInterval)return;
       workspaceBars=result.bars;if(!workspaceBars.length)throw new Error("Seçili zaman diliminde mum verisi bulunamadı.");
-      createWorkspacePriceSeries();workspaceChart.timeScale().fitContent();restoreWorkspaceDrawings();
+      createWorkspacePriceSeries();
+      let viewportRestored=false;
+      if(previousTimeRange){
+        const from=workspaceLogicalIndexForTime(previousTimeRange.from,workspaceBars);
+        const to=workspaceLogicalIndexForTime(previousTimeRange.to,workspaceBars);
+        const visibleFrom=Math.max(0,from),lastIndex=workspaceBars.length-1;
+        // When moving to a shorter-history interval (for example 1m/5m),
+        // clip only the unavailable left side while retaining right-side padding.
+        if(Number.isFinite(visibleFrom)&&Number.isFinite(to)&&from<=lastIndex&&to>visibleFrom){
+          try{workspaceChart.timeScale().setVisibleLogicalRange({from:visibleFrom,to});viewportRestored=true;}catch{}
+        }
+      }
+      if(!viewportRestored)workspaceChart.timeScale().fitContent();
+      // Keep every saved drawing anchor in the chart's visible time window.
+      // Without this, a line crossing the viewport edge can appear as a tiny
+      // fragment detached from its real endpoints on coarser intervals.
+      workspaceIncludeDrawingsInVisibleRange();
+      workspaceLoadedInterval=requestInterval;workspaceLoadedWorkspaceId=requestWorkspaceId;
+      updateWorkspaceDrawingScaleSeries();restoreWorkspaceDrawings();
       $("workspaceChartTicker").textContent=item.ticker+" · "+requestInterval;
       $("workspaceChartSource").textContent=result.source+" · "+result.delay;
       $("workspaceChartStatus").textContent="ÇALIŞMA ALANI AKTİF";
       $("workspaceLastUpdate").textContent="Son güncelleme "+fmtTime();
       renderWorkspaceDrawingList();saveActiveWorkspace();
-      setTimeout(()=>{if(requestId===workspaceLoadGeneration&&activeWorkspaceId===requestWorkspaceId){try{workspaceChart.resize($("workspacePriceChart").clientWidth,$("workspacePriceChart").clientHeight);renderWorkspaceDrawingOverlay();}catch{}}},80);
-    }catch(error){if(requestId===workspaceLoadGeneration){$("workspaceChartStatus").textContent="VERİ HATASI";toast(error.message||"Çalışma alanı grafiği açılamadı.");}}
-    finally{if(requestId===workspaceLoadGeneration)workspaceLoadBusy=false;}
-  }
-
-  function onWorkspaceChartClick(param){
-    if(!workspaceDrawingMode||!param?.point||!param.time||!workspacePriceSeries)return;
-    const price=workspacePriceSeries.coordinateToPrice(param.point.y),time=workspaceTimeNumber(param.time);
-    if(!Number.isFinite(price)||!Number.isFinite(time))return;
-    const point={time,value:price};
-    if(workspaceDrawingMode==="horizontal"){
-      workspaceDrawings.push({id:"draw-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),type:"horizontal",price,color:"#e8bd68",title:"Seviye",interval:workspaceInterval});
-      workspaceDrawingMode=null;workspaceDraftPoints=[];
-    }else{
-      workspaceDraftPoints.push(point);
-      const needed=workspaceDrawingMode==="trendChannel"?3:2;
-      if(workspaceDraftPoints.length<needed){
-        $("workspaceDrawHint").textContent=(workspaceDraftPoints.length===1?"İlk":"İkinci")+" nokta seçildi. "+(needed-workspaceDraftPoints.length)+" nokta daha seç.";
-        return;
-      }
-      const anchors=workspaceDraftPoints.slice(0,needed).map(p=>({...p}));
-      const id="draw-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
-      if(workspaceDrawingMode==="fib"){
-        const drawing={id,type:"fib",points:anchors,color:"#e8bd68",interval:workspaceInterval};
-        drawing.levels=workspaceFibLevels(drawing);workspaceDrawings.push(drawing);
-      }else workspaceDrawings.push({id,type:workspaceDrawingMode,points:anchors,color:"#e8bd68",interval:workspaceInterval});
-      workspaceDraftPoints=[];workspaceDrawingMode=null;
+      setTimeout(()=>{
+        if(requestId!==workspaceLoadGeneration||activeWorkspaceId!==requestWorkspaceId)return;
+        try{workspaceChart.resize($("workspacePriceChart").clientWidth,$("workspacePriceChart").clientHeight);renderWorkspaceDrawingOverlay();}catch{}
+      },80);
+    }catch(error){
+      if(requestId===workspaceLoadGeneration){$("workspaceChartStatus").textContent="VERİ HATASI";toast(error.message||"Çalışma alanı grafiği açılamadı.");}
+    }finally{
+      if(requestId===workspaceLoadGeneration)workspaceLoadBusy=false;
     }
-    workspaceFirstPoint=null;workspaceSelectedDrawingIndex=workspaceDrawings.length-1;
+  }
+  function workspacePointFromPointer(event){
+    const svg=$("workspaceDrawingOverlay"),rect=svg.getBoundingClientRect();
+    const x=Math.max(0,Math.min(rect.width,event.clientX-rect.left)),y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+    const time=workspaceTimeFromCoordinate(x);
+    const value=workspacePriceSeries.coordinateToPrice(y);
+    return Number.isFinite(time)&&Number.isFinite(value)?{time,value,x,y}:null;
+  }
+  function workspaceNewDrawingId(){return "draw-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);}
+  function workspaceFinishDrawing(drawing){
+    if(!drawing)return;
+    drawing.id=workspaceNewDrawingId();drawing.color=drawing.color||"#e8bd68";
+    if(drawing.type==="fib")drawing.levels=workspaceFibLevels(drawing);
+    workspaceDrawings.push(drawing);workspaceSelectedDrawingIndex=workspaceDrawings.length-1;
+    workspaceDraftPoints=[];workspaceDraftDrawing=null;workspaceCreateGesture=null;workspaceDrawingMode=null;
+    $("workspaceDrawingOverlay").classList.remove("drawing-enabled");
     saveActiveWorkspace();restoreWorkspaceDrawings();renderWorkspaceDrawingList();
-    $("workspaceDrawHint").textContent="Çizim kaydedildi. Çizimin çizgisine veya noktalarına dokunup sürükleyerek konumunu düzeltebilirsin.";
+    $("workspaceDrawHint").textContent="Çizim kaydedildi. Görünen çizgiyi veya tutamaçlarını sürükleyerek konumunu düzeltebilirsin.";
     document.querySelectorAll("[data-workspace-drawing]").forEach(b=>b.classList.remove("active"));
   }
-
+  function startWorkspaceDrawingPointer(event){
+    if(workspaceDrawingMode){
+      if(event.pointerType==="mouse"&&event.button!==0)return;
+      const point=workspacePointFromPointer(event);if(!point)return;
+      event.preventDefault();event.stopPropagation();
+      if(workspaceDrawingMode==="horizontal"){
+        workspaceFinishDrawing({type:"horizontal",price:point.value,title:"Seviye"});return;
+      }
+      const mode=workspaceDrawingMode;
+      if(mode==="trendChannel"&&workspaceDraftPoints.length>=2){
+        workspaceCreateGesture={mode,stage:"boundary",start:point,current:point};
+        workspaceDraftDrawing={type:"trendChannel",points:[...workspaceDraftPoints.map(p=>({...p})),{time:point.time,value:point.value}]};
+      }else{
+        workspaceCreateGesture={mode,stage:"shape",start:point,current:point};
+        workspaceDraftDrawing={type:mode,points:[{time:point.time,value:point.value},{time:point.time,value:point.value}]};
+      }
+      try{$("workspaceDrawingOverlay").setPointerCapture(event.pointerId);}catch{}
+      renderWorkspaceDrawingOverlay();return;
+    }
+    startWorkspaceDrawingDrag(event);
+  }
+  function moveWorkspaceDrawingPointer(event){
+    if(workspaceCreateGesture){
+      event.preventDefault();event.stopPropagation();
+      const point=workspacePointFromPointer(event);if(!point)return;
+      workspaceCreateGesture.current=point;
+      if(workspaceCreateGesture.stage==="boundary"){
+        workspaceDraftDrawing.points[2]={time:point.time,value:point.value};
+      }else workspaceDraftDrawing.points[1]={time:point.time,value:point.value};
+      renderWorkspaceDrawingOverlay();return;
+    }
+    moveWorkspaceDrawingDrag(event);
+  }
+  function finishWorkspaceDrawingPointer(event){
+    if(workspaceCreateGesture){
+      event.preventDefault?.();event.stopPropagation?.();
+      const gesture=workspaceCreateGesture,point=workspacePointFromPointer(event)||gesture.current;
+      if(!point)return;
+      const moved=Math.hypot((point.x??0)-(gesture.start.x??0),(point.y??0)-(gesture.start.y??0));
+      if(gesture.mode==="trendChannel"&&gesture.stage==="shape"){
+        if(moved<4){workspaceCreateGesture=null;workspaceDraftDrawing=null;restoreWorkspaceDrawings();$("workspaceDrawHint").textContent="Ana trend çizgisini grafikte basılı tutup sürükle. Sonra karşı tepe/dip noktasını seç.";return;}
+        workspaceDraftPoints=[{time:gesture.start.time,value:gesture.start.value},{time:point.time,value:point.value}];
+        workspaceDraftDrawing={type:"trend",points:workspaceDraftPoints.map(p=>({...p}))};workspaceCreateGesture=null;
+        renderWorkspaceDrawingOverlay();
+        $("workspaceDrawHint").textContent="Ana çizgi hazır. Kanalın karşı sınırını belirleyen tepe/dip noktasına dokunup sürükle.";return;
+      }
+      if(gesture.mode==="trendChannel"&&gesture.stage==="boundary"){
+        const anchor=workspaceDraftPoints[0],end=workspaceDraftPoints[1];
+        const third={time:point.time,value:point.value};
+        if(Math.abs(third.time-anchor.time)<1&&Math.abs(third.value-anchor.value)<1e-12){workspaceCreateGesture=null;return;}
+        workspaceFinishDrawing({type:"trendChannel",points:[{...anchor},{...end},third]});return;
+      }
+      if(moved<4){workspaceCreateGesture=null;workspaceDraftDrawing=null;restoreWorkspaceDrawings();$("workspaceDrawHint").textContent="Tek bir çizim için grafikte basılı tutup sürükle.";return;}
+      workspaceFinishDrawing({type:gesture.mode,points:[{time:gesture.start.time,value:gesture.start.value},{time:point.time,value:point.value}]});return;
+    }
+    finishWorkspaceDrawingDrag(event);
+  }
   function chooseWorkspaceDrawing(mode){
-    workspaceDrawingMode=mode;workspaceFirstPoint=null;workspaceDraftPoints=[];
+    workspaceDrawingMode=mode;workspaceFirstPoint=null;workspaceDraftPoints=[];workspaceDraftDrawing=null;workspaceCreateGesture=null;
+    const overlay=$("workspaceDrawingOverlay");if(overlay)overlay.classList.toggle("drawing-enabled",mode!=="clear"&&!!mode);
     document.querySelectorAll("[data-workspace-drawing]").forEach(b=>b.classList.toggle("active",b.dataset.workspaceDrawing===mode));
     if(mode==="clear"){
       workspaceDrawings=[];workspaceSelectedDrawingIndex=-1;restoreWorkspaceDrawings();saveActiveWorkspace();renderWorkspaceDrawingList();workspaceDrawingMode=null;
+      if(overlay)overlay.classList.remove("drawing-enabled");
       document.querySelectorAll("[data-workspace-drawing]").forEach(b=>b.classList.remove("active"));
       $("workspaceDrawHint").textContent="Bu çalışma alanındaki çizimler temizlendi.";return;
     }
     const hints={
-      horizontal:"Yatay seviye eklemek için grafikte fiyat seviyesine dokun.",
-      trend:"Trend çizgisi için başlangıç ve bitiş noktalarına dokun.",
-      fib:"Fibonacci için önce dip, sonra tepe (veya tersi) noktasına dokun.",
-      trendChannel:"Trend kanalı için önce ana çizginin başlangıç ve bitişini, sonra kanal genişliğini belirleyen üçüncü noktayı seç.",
-      percent:"Yükseliş/düşüş yüzdesi için başlangıç ve bitiş noktalarını seç.",
-      rect:"Dikdörtgen için karşılıklı iki köşeyi seç.",
-      roundRect:"Yuvarlatılmış dikdörtgen için karşılıklı iki köşeyi seç.",
-      circle:"Daire için çapı belirleyen iki köşeyi seç.",
-      ellipse:"Elips için karşılıklı iki köşeyi seç."
+      horizontal:"Yatay seviye için grafikte fiyat konumuna bir kez dokun.",
+      trend:"Trend çizgisini tek harekette basılı tutup sürükleyerek çiz.",
+      fib:"Fibonacci için dipten tepeye (veya tepeden dibe) basılı tutup sürükle.",
+      trendChannel:"Önce ana trend çizgisini sürükle; sonra karşı tepe/dip noktasına sürükleyerek dört paralel kanal seviyesini tamamla.",
+      percent:"Yükseliş/düşüş yüzdesini başlangıçtan bitişe sürükleyerek ölç.",
+      rect:"Dikdörtgeni bir köşeden karşı köşeye sürükleyerek çiz.",
+      roundRect:"Yuvarlatılmış dikdörtgeni bir köşeden karşı köşeye sürükleyerek çiz.",
+      circle:"Dairenin çapını sürükleyerek belirle.",
+      ellipse:"Elipsi bir köşeden karşı köşeye sürükleyerek çiz."
     };
-    $("workspaceDrawHint").textContent=hints[mode]||"Çizim noktalarını seç.";
+    $("workspaceDrawHint").textContent=hints[mode]||"Çizim için grafikte basılı tutup sürükle.";
   }
   function startWorkspaceDrawingDrag(event){
     const svg=$("workspaceDrawingOverlay"),target=event.target.closest?.("[data-drawing-index]");
@@ -1546,7 +2750,7 @@
     const index=Number(target.dataset.drawingIndex);if(!Number.isInteger(index)||!workspaceDrawings[index])return;
     event.preventDefault();event.stopPropagation();
     const rect=svg.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-    const startTime=workspaceTimeNumber(workspaceChart.timeScale().coordinateToTime(x));
+    const startTime=workspaceTimeFromCoordinate(x);
     const startPrice=workspacePriceSeries.coordinateToPrice(y);
     workspaceSelectedDrawingIndex=index;
     workspaceDrag={index,handle:target.dataset.drawingHandle??"body",startX:x,startY:y,startTime,startPrice,original:JSON.parse(JSON.stringify(workspaceDrawings[index]))};
@@ -1557,7 +2761,7 @@
     if(!workspaceDrag)return;
     event.preventDefault();event.stopPropagation();
     const rect=$("workspaceDrawingOverlay").getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-    const time=workspaceTimeNumber(workspaceChart.timeScale().coordinateToTime(x)),price=workspacePriceSeries.coordinateToPrice(y);
+    const time=workspaceTimeFromCoordinate(x),price=workspacePriceSeries.coordinateToPrice(y);
     if(!Number.isFinite(time)||!Number.isFinite(price))return;
     const drag=workspaceDrag,drawing=JSON.parse(JSON.stringify(drag.original)),handle=drag.handle;
     if(drawing.type==="horizontal")drawing.price=price;
@@ -1573,7 +2777,7 @@
       drawing.points=drawing.points.map(point=>({time:Number(point.time)+deltaTime,value:Number(point.value)+deltaPrice}));
       if(drawing.type==="fib")drawing.levels=workspaceFibLevels(drawing);
     }
-    workspaceDrawings[drag.index]=drawing;restoreWorkspaceDrawings();
+    workspaceDrawings[drag.index]=drawing;restoreWorkspaceDrawings(false);
   }
   function finishWorkspaceDrawingDrag(event){
     if(!workspaceDrag)return;
@@ -1593,41 +2797,108 @@
     });
   }
 
-    function updateWatchlist(){
+    let watchOrderControlsVisible = false;
+  try { watchOrderControlsVisible = localStorage.getItem(WATCH_ORDER_KEY) === "1"; } catch {}
+  function renderWatchOrderToggle(){
+    const button=$("toggleWatchOrderControls");if(!button)return;
+    button.textContent=watchOrderControlsVisible?"Taşıma düğmelerini gizle":"Taşıma düğmelerini göster";
+    button.setAttribute("aria-expanded",String(watchOrderControlsVisible));
+    button.setAttribute("aria-pressed",String(watchOrderControlsVisible));
+  }
+  function toggleWatchOrderControls(){
+    watchOrderControlsVisible=!watchOrderControlsVisible;
+    try{localStorage.setItem(WATCH_ORDER_KEY,watchOrderControlsVisible?"1":"0");}catch{}
+    document.querySelectorAll(".watch-order-controls").forEach(node=>{node.hidden=!watchOrderControlsVisible;});
+    renderWatchOrderToggle();
+  }
+
+  function updateWatchlist(){
     const host=$("watchlist");host.innerHTML="";
     const visible=filteredWatchlistIds().map(id=>instrument(id)).filter(Boolean);
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="watch-row"+(item.id===activeSymbol?" active":"");row.dataset.symbol=item.id;row.setAttribute("role","button");row.tabIndex=0;
-      row.innerHTML='<span class="watch-symbol-icon"></span><span class="watch-meta"><strong></strong><small></small></span><span class="watch-quote"><strong data-quote-price>—</strong><small data-quote-change>—</small></span><span class="watch-order-controls"><button type="button" class="watch-order-btn" data-move="-1" aria-label="Yukarı taşı">▲</button><button type="button" class="watch-order-btn" data-move="1" aria-label="Aşağı taşı">▼</button></span>';
+      row.innerHTML='<span class="watch-symbol-icon"></span><span class="watch-meta"><strong></strong><small></small></span><span class="watch-quote"><strong data-quote-price>—</strong><small data-quote-change>—</small></span><span class="watch-order-controls"'+(watchOrderControlsVisible?"":" hidden")+'><button type="button" class="watch-order-btn" data-move="-1" aria-label="Yukarı taşı">▲</button><button type="button" class="watch-order-btn" data-move="1" aria-label="Aşağı taşı">▼</button></span>';
       row.querySelector(".watch-symbol-icon").textContent=item.ticker.slice(0,2);row.querySelector(".watch-meta strong").textContent=item.ticker;row.querySelector(".watch-meta small").textContent=item.name;
       const visibleIndex=visible.findIndex(v=>v.id===item.id),controls=row.querySelectorAll(".watch-order-btn");
       controls[0].disabled=visibleIndex===0;controls[1].disabled=visibleIndex===visible.length-1;
       row.addEventListener("click",e=>{if(e.target.closest(".watch-order-controls"))return;selectSymbol(item.id);});
       row.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest(".watch-order-controls")){e.preventDefault();selectSymbol(item.id);}});
-      controls.forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();moveWatchlistItem(item.id,Number(btn.dataset.move));}));host.appendChild(row);
+      controls.forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();moveWatchlistItem(item.id,Number(btn.dataset.move));}));
+      host.appendChild(row);
+      const cachedQuote=watchQuoteCache.get(item.id);if(cachedQuote)paintWatchlistQuoteRow(item,cachedQuote);
     });
     if(!visible.length){const empty=document.createElement("div");empty.className="subtle-copy";empty.textContent="Bu kategoride izleme sembolü yok.";host.appendChild(empty);}
-    refreshWatchlistQuotes();renderWorkspaceNav();
+    refreshWatchlistQuotes();renderWorkspaceNav();renderWatchOrderToggle();syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
   }
   async function refreshWatchlistQuotes(){
-    if(watchQuoteBusy)return;watchQuoteBusy=true;
+    if(watchQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    watchQuoteBusy=true;
     try{
       const items=watchlist.map(id=>instrument(id)).filter(Boolean);
-      for(let i=0;i<items.length;i+=5){
-        const quotes=await Promise.all(items.slice(i,i+5).map(async item=>({item,quote:await fetchQuote(item.id).catch(()=>null)})));
-        for(const result of quotes){
-          const row=Array.from($("watchlist").querySelectorAll(".watch-row")).find(el=>el.dataset.symbol===result.item.id);if(!row||!result.quote)continue;
-          const value=Number(result.quote.lastPrice??result.quote.price??result.quote.close),change=Number(result.quote.priceChangePercent??result.quote.changePercent??0);
-          row.querySelector("[data-quote-price]").textContent=Number.isFinite(value)?fmtPrice(value,result.item.decimals):"—";
-          const label=row.querySelector("[data-quote-change]");label.textContent=Number.isFinite(change)?(change>=0?"+":"")+change.toFixed(2)+"%":"—";label.className=change>0?"up":change<0?"down":"";
+      let cursor=0;
+      const worker=async()=>{
+        while(cursor<items.length){
+          const item=items[cursor++];
+          let quote=null;
+          if(item.type==="forex"){
+            const fast=biQuoteLiveQuotes.get(item.id);
+            if(fast&&Date.now()-fast.receivedAt<8000)quote=fast;
+          }
+          if(!quote&&isBinanceSpotInstrument(item)){
+            const live=binanceLiveQuotes.get(String(item.pair).toUpperCase());
+            if(live&&Date.now()-live.receivedAt<8000)quote=live;
+          }
+          if(!quote&&item.twelveDataSymbol){
+            const live=twelveDataLiveQuotes.get(item.id);
+            if(live&&Date.now()-live.receivedAt<8000)quote=live;
+          }
+          if(quote){
+            if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+            updateWatchlistQuoteRow(item,quote);
+            continue;
+          }
+          const cached=watchQuoteCache.get(item.id);
+          if(cached&&Date.now()-Number(cached.updatedAt||0)<6000){
+            paintWatchlistQuoteRow(item,cached);
+            continue;
+          }
+          try{quote=await fetchQuote(item.id);}catch{quote=null;}
+          if(!quote)continue;
+          if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+          updateWatchlistQuoteRow(item,quote);
         }
-      }
+      };
+      await Promise.all(Array.from({length:Math.min(8,items.length)},()=>worker()));
     }finally{watchQuoteBusy=false;}
   }
 
-  
+  async function refreshActiveQuote(){
+    if(activeQuoteBusy||document.hidden||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    const item=instrument();
+    if(!item||isBinanceSpotInstrument(item))return;
+    if(item.type==="forex"){
+      const fast=biQuoteLiveQuotes.get(item.id);
+      if(biQuoteConnected&&fast&&Date.now()-fast.receivedAt<5000)return;
+      const twelve=twelveDataLiveQuotes.get(item.id);
+      if(twelve&&Date.now()-twelve.receivedAt<5000)return;
+    }
+    if(item.marketGroup==="usa"&&twelveDataSocket?.readyState===window.WebSocket.OPEN)return;
+    activeQuoteBusy=true;
+    const requestedSymbol=item.id;
+    try{
+      const quote=await fetchQuote(requestedSymbol);
+      if(!quote||activeSymbol!==requestedSymbol)return;
+      if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,quote);
+      renderInstrumentHeader(item,quote,bars[bars.length-1]||null);
+      $("chartSource").textContent=marketProviderLabel(item);
+      $("lastUpdate").textContent="Son fiyat kontrolü "+fmtTime();
+      const price=Number(quote.lastPrice??quote.price??quote.close);
+      if(Number.isFinite(price)&&price>0)updateExternalLiveBar(item,price,Math.floor(Date.now()/1000));
+    }catch{}
+    finally{activeQuoteBusy=false;}
+  }
 
-    async function renderSearchResults(query){
+  async function renderSearchResults(query){
     const host=$("searchResults");host.innerHTML="";
     const q=String(query||"").toLocaleLowerCase("tr-TR").trim();if(!q){host.hidden=true;return;}
     const requestId=++searchRequestId;
@@ -1642,10 +2913,10 @@
       try{await loadMarketCatalogs();}catch{}
       if(requestId!==searchRequestId)return;
       symbols.filter(s=>symbolMatches(s,q)).slice(0,20).forEach(appendItem);
-      const upper=q.toUpperCase().replace(/\s+/g,"");
+      const upper=q.toUpperCase().replace(/\s+/g,""),forexCompact=upper.replace("/","");
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
-      const isForex=/^[A-Z]{6}$/.test(upper)&&currencies.has(upper.slice(0,3))&&currencies.has(upper.slice(3));
-      if(isForex){const item=ensureInstrument("YAHOO:"+upper+"=X");if(item)appendItem(item);}
+      const isForex=/^[A-Z]{6}$/.test(forexCompact)&&currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3));
+      if(isForex){const item=ensureInstrument("YAHOO:"+forexCompact+"=X");if(item)appendItem(item);}
       else if(/^[A-Z0-9]{3,8}$/.test(upper)&&!symbols.some(s=>s.id==="BIST:"+upper)){const item=ensureInstrument("BIST:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(upper)){const item=ensureInstrument("YAHOO:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9]{2,18}USDT$/.test(upper)&&!symbols.some(s=>s.ticker===upper)){const item=ensureInstrument("BINANCE-FUTURES:"+upper);if(item)appendItem(item);}
@@ -1710,25 +2981,66 @@
   }
 
   async function loadChart(preserveView = false) {
-    if (isLoading) {
-      pendingReload = true;
-      return;
-    }
-    const item=instrument();
-    const savedRange = preserveView && chart ? chart.timeScale().getVisibleLogicalRange() : readSavedRange();
+    const requestId=++chartRequestId;
+    const requestedSymbol=activeSymbol;
+    const requestedInterval=activeInterval;
+    const item=instrument(requestedSymbol);
+    const previousBarsLength=bars.length;
+    const previousLastBarTime=bars.length?Number(bars[bars.length-1].time):null;
+    const savedLogicalRange=preserveView&&chart?chart.timeScale().getVisibleLogicalRange():readSavedRange();
+    const savedTimeRange=preserveView&&chart?chart.timeScale().getVisibleRange():readSavedTimeRange();
     if (!item) return;
     if (!createChartIfNeeded()) {
-      setMessage("Grafik motoru yüklenemedi","Grafik kitaplığı internetten alınamadı. İnternet bağlantısını kontrol edip yeniden dene.");
+      setMessage("Grafik motoru yüklenemedi","Grafik motoru başlatılamadı. Tekrar yüklemeyi dene.","reload");
       setStatus("GRAFİK MOTORU YOK","warn");return;
     }
     isLoading=true;
-    setMessage("Piyasa verisi getiriliyor",item.type==="bist"?"BIST mum verisi doğrulanıyor.":"Seçili sembol için mumlar yükleniyor.");
-    setStatus("VERİ YÜKLENİYOR","warn");
-    $("chartSource").textContent=item.type==="bist"?"Yahoo Finance · "+item.ticker+".IS":item.type==="gold"?"Yahoo Finance · GC=F × USDTRY=X":item.provider==="yahoo"?"Yahoo Finance · "+item.pair:item.provider==="okxSpot"||item.provider==="okxSwap"?"OKX":"Binance";
+    hideMessage();
+    if(isBinanceSpotInstrument(item)){
+      setStatus(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · BAĞLANIYOR",binanceMarketSocket?.readyState===window.WebSocket.OPEN?"good":"warn");
+    }else{
+      setStatus("","warn");
+    }
+    $("chartSource").textContent=marketProviderLabel(item);
     $("chartTicker").textContent=item.ticker;
     try {
-      const result=await getMarketData(item,activeInterval);
+      const cacheKey=requestedSymbol+"|"+requestedInterval;
+      const cachedEntry=marketDataCache.get(cacheKey);
+      const hasFreshMemoryCache=cachedEntry&&Date.now()-cachedEntry.savedAt<CHART_DATA_CACHE_TTL_MS;
+      const persistentEntry=hasFreshMemoryCache?null:readPersistentChartCache(cacheKey);
+      let result;
+      if(hasFreshMemoryCache){
+        result=cachedEntry.result;
+      }else if(persistentEntry){
+        // Render the last saved candles immediately, then refresh them without blocking the chart.
+        result=persistentEntry.result;
+        marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
+        withTimeout(
+          getMarketData(item,requestedInterval),
+          16000,
+          "Arka plan piyasa verisi yenilenemedi."
+        ).then(freshResult=>{
+          marketDataCache.set(cacheKey,{result:freshResult,savedAt:Date.now()});
+          writePersistentChartCache(cacheKey,freshResult);
+          if(requestId===chartRequestId&&activeSymbol===requestedSymbol&&activeInterval===requestedInterval){
+            loadChart(true);
+          }
+        }).catch(()=>{});
+      }else{
+        result=await withTimeout(
+          getMarketData(item,requestedInterval),
+          16000,
+          "Piyasa verisi 16 saniye içinde yanıt vermedi. Bağlantıyı kontrol edip yeniden dene."
+        );
+        if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
+        marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
+        writePersistentChartCache(cacheKey,result);
+        if(marketDataCache.size>30)marketDataCache.delete(marketDataCache.keys().next().value);
+      }
+      if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
       bars=result.bars;
+      stochRsiHistoryBars=Array.isArray(result.stochWarmupBars)?result.stochWarmupBars.slice(-1000):[];
+      if(item.type==="stock"||item.type==="index"||item.type==="forex")twelveDataBaseQuotes.set(item.id,result.quote);
       if (!bars.length) throw new Error("Seçili sembol ve zaman aralığı için mum verisi bulunamadı.");
       clearDrawingRuntime();
       ensureMainSeries();
@@ -1738,56 +3050,103 @@
       renderStudies();
       drawingLines=loadDrawings(activeSymbol);
       restoreDrawingLines();renderDrawingList();
-      const rangeToRestore = savedRange || (!preserveView ? readSavedRange() : null);
-      if (rangeToRestore) {
-        try { chart.timeScale().setVisibleLogicalRange(rangeToRestore); }
-        catch { chart.timeScale().fitContent(); }
-      } else {
+      let timeRange=savedTimeRange||logicalRangeToTimeRange(savedLogicalRange,bars);
+      if(timeRange){
+        // When the user was already at the live edge, follow newly closed candles
+        // by their real elapsed time. Otherwise keep the exact timestamps in view.
+        const newLastBarTime=Number(bars[bars.length-1]?.time);
+        const wasFollowing=preserveView&&previousBarsLength>0&&savedLogicalRange&&savedLogicalRange.to>=previousBarsLength-5;
+        if(wasFollowing&&Number.isFinite(previousLastBarTime)&&Number.isFinite(newLastBarTime)&&newLastBarTime>previousLastBarTime){
+          const elapsed=newLastBarTime-previousLastBarTime;
+          timeRange={from:Number(timeRange.from)+elapsed,to:Number(timeRange.to)+elapsed};
+        }
+        try{
+          chart.timeScale().setVisibleRange(timeRange);
+          saveVisibleTimeRange(chart.timeScale().getVisibleRange());
+        }catch{
+          // Do not fitContent on a refresh failure: preserving the user's
+          // current zoom/scroll position is safer than snapping to the left.
+          try{chart.timeScale().setVisibleLogicalRange(savedLogicalRange);}catch{}
+        }
+      }else{
         chart.timeScale().fitContent();
+        saveVisibleTimeRange(chart.timeScale().getVisibleRange());
       }
+      const alignedRange=chart.timeScale().getVisibleLogicalRange();
+      if(alignedRange)syncRawChartRanges(chart,alignedRange);
       updateMarketRangeLevels();
-      renderInstrumentHeader(item,result.quote,bars[bars.length-1]);
-      $("chartSource").textContent=result.source;
-      $("dataDelay").textContent=result.delay;
+      const fastForexQuote=item.type==="forex"?biQuoteLiveQuotes.get(item.id):null;
+      const liveQuote=isBinanceSpotInstrument(item)?binanceLiveQuotes.get(String(item.pair).toUpperCase()):(fastForexQuote&&Date.now()-fastForexQuote.receivedAt<45000?fastForexQuote:null)||(item.twelveDataSymbol?twelveDataLiveQuotes.get(item.id):null);
+      renderInstrumentHeader(item,liveQuote||result.quote,bars[bars.length-1]);
+      $("chartSource").textContent=liveQuote?.biQuoteLive?"BiQuote · MT5 TICK":liveQuote?.twelveDataLive?"Twelve Data · CANLI":marketProviderLabel(item);
+      $("dataDelay").textContent=liveQuote?.biQuoteLive?"Forex · MT5 aracı kurum tick akışı · tick geldikçe":liveQuote?.twelveDataLive?(item.type==="forex"?"Forex · Twelve Data yedek WebSocket akışı":"ABD hisse senedi · Twelve Data WebSocket fiyat akışı"):result.delay;
       $("lastUpdate").textContent="Son güncelleme "+fmtTime();
       $("chartStatusText").textContent="GRAFİK AKTİF";
       $("chartLiveStatus").classList.add("ready");
       $("chartOverlay").hidden=true;
-      setStatus(item.type==="bist"?"BIST · YAHOO GECİKMELİ":item.type==="gold"?"GRAM ALTIN · HESAPLANAN REFERANS":item.type==="forex"?"FOREX · YAHOO":item.type==="commodity"?"EMTİA · YAHOO":item.type==="index"?"ENDEKS · YAHOO":item.provider==="binanceFutures"?"KRİPTO VADELİ · AKTİF":item.provider?.startsWith("okx")?"OKX · AKTİF":"KRİPTO · AKTİF","good");
+      setStatus(isBinanceSpotInstrument(item)?(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · AKTİF"):liveQuote?.biQuoteLive?"FOREX · BİQUOTE MT5 TICK":liveQuote?.twelveDataLive?(item.type==="forex"?"FOREX · TWELVE DATA YEDEK":"ABD HİSSE · TWELVE DATA CANLI"):marketStatusLabel(item),"good");
       updateWatchlist();
       scheduleRefresh();
     } catch(error) {
+      if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
       const keyMissing=error.code==="BIST_API_KEY_REQUIRED";
       if (keyMissing) {
         setMessage("BIST veri bağlantısı gerekli","PETKM ve BIST endeksleri için uygulama içinde kendi mum motorumuzu kullanıyoruz. Lisanslı 15 dk gecikmeli istfin API anahtarını ekle; Investing ve TradingView sayfasına yönlendirme yapılmaz.",true);
         setStatus("BIST VERİ ANAHTARI GEREKLİ","warn");
       } else {
-        setMessage("Grafik verisi alınamadı",error.message||"Veri sağlayıcıya ulaşılamadı. Daha sonra tekrar dene.");
+        setMessage("Grafik verisi alınamadı",error.message||"Veri sağlayıcıya ulaşılamadı. Daha sonra tekrar dene.","retry");
         setStatus("VERİ HATASI","warn");
       }
       $("chartSource").textContent=item.provider==="yahoo"?"Yahoo Finance · bağlantı hatası":item.provider?.startsWith("okx")?"OKX · bağlantı hatası":"Binance · bağlantı hatası";
       $("dataDelay").textContent="Veri doğrulanamadı";
     } finally {
-      isLoading=false;
-      if (pendingReload) {
-        pendingReload=false;
-        setTimeout(() => loadChart(), 0);
-      }
+      if(requestId===chartRequestId)isLoading=false;
     }
   }
 
   function scheduleRefresh() {
     clearTimeout(refreshTimer);
+    const item=instrument();
+    if(isBinanceSpotInstrument(item)){
+      refreshTimer=setTimeout(async()=>{
+        if(document.hidden){scheduleRefresh();return;}
+        const live=binanceLiveQuotes.get(String(item.pair).toUpperCase());
+        if(!live||Date.now()-live.receivedAt>12000){
+          const quote=await fetchQuote(item.id).catch(()=>null);
+          if(quote&&activeSymbol===item.id)renderInstrumentHeader(item,quote,bars[bars.length-1]);
+          await loadChart(true);
+        }else scheduleRefresh();
+      },30000);
+      return;
+    }
     refreshTimer=setTimeout(async()=>{
       if (!document.hidden) await loadChart(true);
-    }, instrument()?.type==="bist"?60000:30000);
+      else scheduleRefresh();
+    },item?.type==="bist"?60000:30000);
   }
 
   function selectInterval(interval) {
     if (!intervals.includes(interval)) return;
     activeInterval=interval;
     document.querySelectorAll("#timeframes button").forEach(b=>b.classList.toggle("active",b.dataset.interval===interval));
+    renderWorkspaceNav();syncBinanceLiveSubscriptions();
     loadChart();
+  }
+
+  function resetMainChartView(){
+    if(!chart)return;
+    try{
+      // Match a double-click on the right price scale: reset vertical autoscaling
+      // without fitting the entire candle history into the horizontal viewport.
+      chart.priceScale("right").applyOptions({autoScale:true});
+      chart.timeScale().scrollToRealTime();
+      updateMarketRangeLevels();
+    }catch(error){
+      console.warn("Grafik ölçeği sıfırlanamadı:",error);
+      toast("Grafik ölçeği şu anda sıfırlanamadı.");
+      return;
+    }
+    toast("Grafik görünümü varsayılan ölçeğe döndürüldü.");
   }
 
   function setChartType(type) {
@@ -1855,6 +3214,8 @@
     $("istfinApiKey").value=getIstfinKey();
     $("istfinState").textContent=getIstfinKey()?"KAYITLI":"AYARLANMADI";
     $("istfinState").classList.toggle("ready",!!getIstfinKey());
+    $("twelveDataApiKey").value=getTwelveDataKey();
+    $("twelveDataState").textContent=getTwelveDataKey()?"KAYITLI":"AYARLANMADI";
   }
 
   function closeSettings() { $("settingsBackdrop").hidden=true; }
@@ -1881,6 +3242,9 @@
     document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();$("symbolSearch").focus();}});
     $("exportWatchlist").addEventListener("click",exportWatchlistBackup);
     $("importWatchlist").addEventListener("click",importWatchlistBackup);
+    $("exportWorkspaces").addEventListener("click",exportWorkspacesBackup);
+    $("importWorkspaces").addEventListener("click",importWorkspacesBackup);
+    $("toggleWatchOrderControls").addEventListener("click",toggleWatchOrderControls);
     document.querySelectorAll("[data-watch-filter]").forEach(b=>b.addEventListener("click",()=>{
       activeFilter=b.dataset.watchFilter;document.querySelectorAll("[data-watch-filter]").forEach(x=>x.classList.toggle("active",x===b));updateWatchlist();
     }));
@@ -1889,9 +3253,12 @@
     $("createWorkspaceButton").addEventListener("click",createWorkspace);
     $("workspaceBackButton").addEventListener("click",closeActiveWorkspace);
     $("workspaceSaveButton").addEventListener("click",()=>{saveActiveWorkspace();toast("Çalışma alanı kaydedildi.");});
+    $("renameWorkspaceButton").addEventListener("click",openWorkspaceRename);
+    $("workspaceRenameForm").addEventListener("submit",commitWorkspaceRename);
+    $("cancelWorkspaceRename").addEventListener("click",closeWorkspaceRename);
     $("workspaceDeleteButton").addEventListener("click",deleteActiveWorkspace);
     $("workspaceRefreshButton").addEventListener("click",loadWorkspaceChart);
-    $("workspaceTimeframes").addEventListener("click",e=>{const button=e.target.closest("[data-workspace-interval]");if(!button)return;workspaceInterval=button.dataset.workspaceInterval;document.querySelectorAll("[data-workspace-interval]").forEach(b=>b.classList.toggle("active",b===button));saveActiveWorkspace();loadWorkspaceChart();});
+    $("workspaceTimeframes").addEventListener("click",e=>{const button=e.target.closest("[data-workspace-interval]");if(!button)return;workspaceInterval=button.dataset.workspaceInterval;document.querySelectorAll("[data-workspace-interval]").forEach(b=>b.classList.toggle("active",b===button));saveActiveWorkspace();renderWorkspaceNav();loadWorkspaceChart();});
     document.querySelectorAll("[data-workspace-chart-type]").forEach(b=>b.addEventListener("click",()=>{workspaceChartType=b.dataset.workspaceChartType;document.querySelectorAll("[data-workspace-chart-type]").forEach(x=>x.classList.toggle("active",x===b));saveActiveWorkspace();loadWorkspaceChart();}));
     document.querySelectorAll("[data-workspace-drawing]").forEach(b=>b.addEventListener("click",()=>chooseWorkspaceDrawing(b.dataset.workspaceDrawing)));
     $("openPriceAlerts").addEventListener("click",openPriceAlerts);
@@ -1904,14 +3271,26 @@
       const deck=b.dataset.deck;
       document.querySelectorAll("[data-deck]").forEach(x=>x.classList.toggle("active",x===b));
       $("indicatorDeck").hidden=deck!=="indicators";$("drawingDeck").hidden=deck!=="drawings";$("layoutDeck").hidden=deck!=="layouts";
+      $("indicatorButton").classList.toggle("active",deck==="indicators");
     }));
     document.querySelectorAll("[data-drawing]").forEach(b=>b.addEventListener("click",()=>beginDrawing(b.dataset.drawing)));
     $("candlesButton").addEventListener("click",()=>setChartType("candles"));
     $("lineButton").addEventListener("click",()=>setChartType("line"));
-    $("drawButton").addEventListener("click",()=>document.querySelector('[data-deck="drawings"]').click());
-    $("indicatorButton").addEventListener("click",()=>document.querySelector('[data-deck="indicators"]').click());
+    $("drawButton").addEventListener("click",()=>{
+      const workspaces=symbolWorkspaces();
+      if(workspaces.length)openWorkspace(workspaces[workspaces.length-1].id);
+      else createWorkspace();
+    });
+    $("indicatorButton").addEventListener("click",()=>{
+      const panel=$("indicatorDeck"),opening=panel.hidden;
+      panel.hidden=!opening;
+      if(opening){$("drawingDeck").hidden=true;$("layoutDeck").hidden=true;}
+      document.querySelectorAll("[data-deck]").forEach(button=>button.classList.toggle("active",opening&&button.dataset.deck==="indicators"));
+      $("indicatorButton").classList.toggle("active",opening);
+    });
     $("layoutButton").addEventListener("click",()=>document.querySelector('[data-deck="layouts"]').click());
     $("refreshButton").addEventListener("click",()=>loadChart());
+    $("resetPriceScaleButton").addEventListener("click",resetMainChartView);
     $("saveLayout").addEventListener("click",saveLayout);
     $("saveState").addEventListener("click",()=>{saveStudies();saveDrawings();toast("Grafik ayarları otomatik kaydedildi.");});
     $("applyMacdParams").addEventListener("click",applyMacdParams);
@@ -1922,6 +3301,16 @@
     $("closeSettings").addEventListener("click",closeSettings);
     $("settingsBackdrop").addEventListener("click",e=>{if(e.target===$("settingsBackdrop"))closeSettings();});
     $("saveApiKey").addEventListener("click",saveApiKey);
+    $("saveTwelveDataKey").addEventListener("click",saveTwelveDataKey);
+    $("clearTwelveDataKey").addEventListener("click",()=>{
+      localStorage.removeItem(TWELVE_DATA_KEY);$("twelveDataApiKey").value="";
+      twelveDataLiveQuotes.clear();twelveDataAuthFailed=false;twelveDataSubscriptionSignature="";
+      syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();setTwelveDataState("AYARLANMADI",false);
+      setSettingsMessage("Twelve Data anahtarı bu cihazdan silindi.");
+    });
+    $("toggleTwelveDataKeyVisibility").addEventListener("click",()=>{
+      $("twelveDataApiKey").type=$("twelveDataApiKey").type==="password"?"text":"password";
+    });
     $("clearApiKey").addEventListener("click",()=>{
       localStorage.removeItem(ISTFIN_KEY);$("istfinApiKey").value="";
       $("istfinState").textContent="AYARLANMADI";$("istfinState").classList.remove("ready");
@@ -1930,7 +3319,12 @@
     $("toggleKeyVisibility").addEventListener("click",()=>{
       $("istfinApiKey").type=$("istfinApiKey").type==="password"?"text":"password";
     });
-    $("chartMessageAction").addEventListener("click",openSettings);
+    $("chartMessageAction").addEventListener("click",()=>{
+      const action=$("chartMessageAction").dataset.action;
+      if(action==="retry"){loadChart();return;}
+      if(action==="reload"){window.location.reload();return;}
+      openSettings();
+    });
     $("mobileNav").addEventListener("click",()=>document.body.classList.add("sidebar-open"));
     $("closeSidebar").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
     $("sidebarScrim").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
@@ -2019,7 +3413,54 @@
 
 
   function loadPriceAlerts(){try{const v=JSON.parse(localStorage.getItem(ALERTS_KEY)||"[]");return Array.isArray(v)?v.filter(a=>a&&a.id&&a.symbol&&Number.isFinite(Number(a.target))&&ensureInstrument(a.symbol)):[];}catch{return [];}}
-  function savePriceAlerts(){try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}}
+  function syncNativeBackgroundAlerts(){
+    if(!window.ByboraNative?.syncBackgroundPriceAlerts){nativeBackgroundMonitoringActive=false;return false;}
+    const alerts=priceAlerts.map(alert=>{
+      const item=instrument(alert.symbol)||ensureInstrument(alert.symbol);
+      return {
+        id:String(alert.id),symbol:alert.symbol,ticker:alert.ticker||item?.ticker||alert.symbol,
+        name:alert.name||item?.name||alert.symbol,direction:alert.direction,target:Number(alert.target),
+        active:!!alert.active,triggered:!!alert.triggered,createdAt:Number(alert.createdAt)||Date.now(),
+        pair:item?.pair||"",type:item?.type||"",provider:item?.provider||(
+          alert.symbol.startsWith("BINANCE-FUTURES:")?"binanceFutures":
+          alert.symbol.startsWith("BINANCE:")?"binanceSpot":""),
+        decimals:item?.decimals??4,marketGroup:item?.marketGroup||""
+      };
+    });
+    try{
+      const started=window.ByboraNative.syncBackgroundPriceAlerts(JSON.stringify(alerts));
+      nativeBackgroundMonitoringActive=!!started&&alerts.some(a=>a.active&&!a.triggered);
+      return nativeBackgroundMonitoringActive;
+    }catch{nativeBackgroundMonitoringActive=false;return false;}
+  }
+  function restoreNativeBackgroundAlarmState(){
+    if(!window.ByboraNative?.getBackgroundPriceAlerts)return;
+    try{
+      const stored=JSON.parse(window.ByboraNative.getBackgroundPriceAlerts()||"[]");
+      if(!Array.isArray(stored)||!stored.length)return;
+      const byId=new Map(stored.map(a=>[String(a.id),a]));
+      let changed=false;
+      priceAlerts=priceAlerts.map(local=>{
+        const remote=byId.get(String(local.id));if(!remote)return local;
+        const merged={...local};
+        ["active","triggered","triggeredAt","triggeredPrice","lastPrice","lastCheckedAt","lastError"].forEach(key=>{
+          if(remote[key]!==undefined&&remote[key]!==null&&remote[key]!==merged[key]){merged[key]=remote[key];changed=true;}
+        });
+        return merged;
+      });
+      if(changed){
+        try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}
+        renderPriceAlerts();
+      }
+      const hasActive=stored.some(a=>a.active&&!a.triggered);
+      const isRunning=window.ByboraNative?.isBackgroundPriceAlertMonitorRunning?.();
+      nativeBackgroundMonitoringActive=hasActive&&isRunning!==false;
+    }catch{}
+  }
+  function savePriceAlerts(){
+    try{localStorage.setItem(ALERTS_KEY,JSON.stringify(priceAlerts));}catch{}
+    syncNativeBackgroundAlerts();
+  }
   function updateAlertCount(){const n=$("alertCount");if(n)n.textContent=String(priceAlerts.filter(a=>a.active).length);}
   function alertPriceText(a){return fmtPrice(Number(a.target),instrument(a.symbol)?.decimals||2);}
   function formatAlarmDateTime(timestamp){
@@ -2053,7 +3494,11 @@
     const item=instrument(),target=Number(String($("alertPrice").value).replace(",",".")),direction=$("alertDirection").value;
     if(!item){toast("Önce alarm kuracağın sembolü aç.");return;}if(!Number.isFinite(target)||target<=0){toast("Geçerli bir fiyat seviyesi gir.");return;}
     priceAlerts.unshift({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),symbol:item.id,ticker:item.ticker,name:item.name,direction,target,active:true,triggered:false,createdAt:Date.now()});
-    savePriceAlerts();renderPriceAlerts();$("alertPrice").value="";toast(item.ticker+" için fiyat alarmı kuruldu.");
+    savePriceAlerts();renderPriceAlerts();$("alertPrice").value="";
+    if(!nativeBackgroundMonitoringActive){
+      if(window.ByboraNative?.hasNotificationPermission?.())toast(item.ticker+" alarmı kuruldu. Arka plan izleme başlatılıyor.");
+      else {toast("Alarm kuruldu. Uygulama kapalıyken bildirim için Android bildirim iznini aç.");requestAlertNotifications();}
+    }else toast(item.ticker+" alarmı kuruldu; arka planda izleniyor.");
   }
   async function fetchAlarmQuoteWithRetry(symbol){
     let errorText="Fiyat verisi alınamadı.";
@@ -2069,6 +3514,8 @@
   }
   async function checkPriceAlerts(){
     if(alertPollBusy||document.hidden)return;
+    restoreNativeBackgroundAlarmState();
+    if(nativeBackgroundMonitoringActive)return;
     const active=priceAlerts.filter(a=>a.active&&!a.triggered&&ensureInstrument(a.symbol));if(!active.length)return;
     alertPollBusy=true;
     try{
@@ -2095,16 +3542,85 @@
       if(triggeredCount)toast(triggeredCount+" fiyat alarmı tetiklendi.");
     }finally{alertPollBusy=false;}
   }
-  function startPriceAlertPolling(){if(alertPollTimer)clearInterval(alertPollTimer);checkPriceAlerts().catch(()=>{});alertPollTimer=setInterval(()=>checkPriceAlerts().catch(()=>{}),15000);}
+  function startPriceAlertPolling(){
+    if(alertPollTimer)clearInterval(alertPollTimer);
+    checkPriceAlerts().catch(()=>{});
+    alertPollTimer=setInterval(()=>checkPriceAlerts().catch(()=>{}),15000);
+    if(nativeAlertRestoreTimer)clearInterval(nativeAlertRestoreTimer);
+    nativeAlertRestoreTimer=setInterval(()=>{if(!document.hidden)restoreNativeBackgroundAlarmState();},5000);
+  }
 
+  function closeAndResetMarketStreams(){
+    clearTimeout(binanceSocketReconnectTimer);binanceSocketReconnectTimer=null;
+    clearTimeout(binanceSocketRotationTimer);binanceSocketRotationTimer=null;
+    const binance=binanceMarketSocket;binanceMarketSocket=null;binanceActiveStreams.clear();
+    if(binance){binance.onclose=null;binance.onerror=null;try{binance.close(1001,"network recovery");}catch{}}
+    binanceSocketRetryDelay=1000;binanceSocketLastMessageAt=0;
+    clearTimeout(twelveDataReconnectTimer);twelveDataReconnectTimer=null;
+    clearInterval(twelveDataHeartbeatTimer);twelveDataHeartbeatTimer=null;
+    const twelve=twelveDataSocket;twelveDataSocket=null;twelveDataSubscriptionSignature="";
+    if(twelve){twelve.onclose=null;twelve.onerror=null;try{twelve.close(1001,"network recovery");}catch{}}
+    clearTimeout(biQuoteReconnectTimer);biQuoteReconnectTimer=null;
+    const biquote=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;biQuoteSubscribedSymbols.clear();
+    biQuoteRetryDelay=1000;
+    if(biquote){try{biquote.stop().catch(()=>{});}catch{}}
+  }
+  async function recoverMarketConnections(forceRestart=false){
+    if(networkRecoveryBusy||(!navigator.onLine&&nativeNetworkOnline!==true))return;
+    const now=Date.now();
+    if(!forceRestart&&now-lastNetworkRecoveryAt<4000)return;
+    networkRecoveryBusy=true;lastNetworkRecoveryAt=now;nativeNetworkOnline=true;
+    clearTimeout(networkRecoveryTimer);networkRecoveryTimer=null;
+    try{
+      if(forceRestart)closeAndResetMarketStreams();
+      await loadMarketCatalogs().catch(()=>{});
+      syncBinanceLiveSubscriptions();syncTwelveDataSubscriptions();syncBiQuoteSubscriptions();
+      await refreshWatchlistQuotes().catch(()=>{});
+      if(activeWorkspaceId)await loadWorkspaceChart();
+      else await loadChart(true);
+      await checkPriceAlerts().catch(()=>{});
+      setStatus("PİYASA BAĞLANTILARI YENİLENDİ","good");
+    }catch(error){
+      setStatus("BAĞLANTI YENİDEN DENENİYOR","warn");
+      networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(true),2500);
+    }finally{networkRecoveryBusy=false;}
+  }
+  function handleNativeNetworkChange(online){
+    const previousState=nativeNetworkOnline;
+    nativeNetworkOnline=!!online;
+    if(!online){
+      setStatus("İNTERNET BAĞLANTISI YOK","warn");
+      setBiQuoteState("İNTERNET BEKLENİYOR",false);
+      return;
+    }
+    clearTimeout(networkRecoveryTimer);
+    const restored=previousState!==true;
+    networkRecoveryTimer=setTimeout(()=>recoverMarketConnections(restored),500);
+  }
+  function handleAppResume(){
+    restoreNativeBackgroundAlarmState();
+    syncNativeBackgroundAlerts();
+    recoverMarketConnections(true);
+    if(!document.hidden)checkPriceAlerts().catch(()=>{});
+  }
   function updateClock() {
     $("clock").textContent=fmtTime();
   }
 
   function init() {
     bindEvents();
-    window.byBoraAlertPermissionChanged=updateAlertPermissionStatus;
+    hideMessage();
+    setStatus("","idle");
+    loadWatchQuoteCache();
+    window.byBoraAlertPermissionChanged=()=>{
+      updateAlertPermissionStatus();
+      syncNativeBackgroundAlerts();
+    };
+    window.byBoraSyncBackgroundAlerts=syncNativeBackgroundAlerts;
+    window.byBoraNetworkChanged=handleNativeNetworkChange;
+    window.byBoraAppResumed=handleAppResume;
     window.handleWatchlistImport=handleWatchlistImport;
+    window.handleWorkspaceImport=handleWorkspaceImport;
     updateWatchlist();
     renderLayouts();
     renderStudyChips();
@@ -2126,22 +3642,34 @@
     renderInstrumentHeader(item,null,null);
     if (window.LightweightCharts) loadChart();
     else {
-      setStatus("GRAFİK MOTORU YÜKLENİYOR","warn");
+      setStatus("","warn");
       let tries=0;
       const timer=setInterval(()=>{
         tries++;
         if(window.LightweightCharts){clearInterval(timer);loadChart();}
-        else if(tries>30){clearInterval(timer);setMessage("Grafik motoru yüklenemedi","İnternet bağlantını kontrol et. Grafik kitaplığı CDN üzerinden yüklenemedi.");setStatus("GRAFİK MOTORU YOK","warn");}
-      },300);
+        else if(tries>16){clearInterval(timer);setMessage("Grafik motoru yüklenemedi","Grafik kitaplığı 4 saniye içinde başlatılamadı. Tekrar yüklemeyi dene.","reload");setStatus("GRAFİK MOTORU YOK","warn");}
+      },250);
     }
     updateClock();setInterval(updateClock,1000);
-    renderPriceAlerts();renderWorkspaceNav();startPriceAlertPolling();
+    restoreNativeBackgroundAlarmState();
+    renderPriceAlerts();renderWorkspaceNav();syncNativeBackgroundAlerts();startPriceAlertPolling();
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkPriceAlerts().catch(()=>{});});
     updateCandleCountdown();candleCountdownTimer=setInterval(updateCandleCountdown,1000);
     loadMarketCatalogs().catch(()=>{});
     refreshWatchlistQuotes().catch(()=>{});
-    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),30000);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadChart();refreshWatchlistQuotes();}});
+    syncBiQuoteSubscriptions();
+    biQuoteSnapshotTimer=setInterval(()=>{if(!document.hidden)refreshActiveBiQuoteSnapshot();},BIQUOTE_ACTIVE_SNAPSHOT_MS);
+    watchQuoteTimer=setInterval(()=>refreshWatchlistQuotes().catch(()=>{}),7000);
+    activeQuoteTimer=setInterval(()=>refreshActiveQuote().catch(()=>{}),5000);
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)handleAppResume();
+    });
+    window.addEventListener("offline",()=>handleNativeNetworkChange(false));
+    window.addEventListener("online",()=>handleNativeNetworkChange(true));
+    window.byBoraNetworkChanged=handleNativeNetworkChange;
+    window.byBoraAppResumed=handleAppResume;
+    window.byBoraSyncBackgroundAlerts=syncNativeBackgroundAlerts;
+    window.addEventListener("pagehide",()=>{clearTimeout(binanceSocketReconnectTimer);clearTimeout(binanceSocketRotationTimer);const socket=binanceMarketSocket;binanceMarketSocket=null;if(socket){socket.onclose=null;try{socket.close(1000,"page hidden");}catch{}}clearTimeout(twelveDataReconnectTimer);clearInterval(twelveDataHeartbeatTimer);const td=twelveDataSocket;twelveDataSocket=null;if(td){td.onclose=null;try{td.close(1000,"page hidden");}catch{}}clearTimeout(biQuoteReconnectTimer);clearInterval(biQuoteSnapshotTimer);clearInterval(activeQuoteTimer);clearInterval(watchQuoteTimer);const bq=biQuoteConnection;biQuoteConnection=null;biQuoteConnected=false;if(bq)bq.stop().catch(()=>{});});
   }
 
   document.addEventListener("DOMContentLoaded",init);
