@@ -14,8 +14,18 @@ android {
         versionName '2.2.3'
     }
 
+    signingConfigs {
+        drawingTest {
+            storeFile file("${System.getenv('HOME') ?: System.getProperty('user.home')}/.android/debug.keystore")
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig signingConfigs.drawingTest
             // A persistent debug keystore is provisioned by the PR preview workflow.
             // Keep this suffix stable for future in-place test updates.
             applicationIdSuffix '.drawingtest223'
