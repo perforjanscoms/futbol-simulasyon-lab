@@ -2178,7 +2178,7 @@
     $("volumeCurrency").textContent=quote?.volumeCurrency||(item.type==="crypto"?item.currency||"":"");
     $("favoriteButton").classList.toggle("active",watchlist.includes(item.id));
     $("favoriteButton").textContent=watchlist.includes(item.id)?"★":"☆";
-    document.title=item.ticker+" | BYBORA Market Desk";
+    document.title=item.ticker+" | EMREBARTIN Piyasa İzleyici";
   }
 
   function filteredWatchlistIds(){

@@ -1527,3 +1527,102 @@ html,body,.app-shell{background:#05070b!important}
     flex:0 0 126px!important;
   }
 }
+
+
+/* PR27: subtle breathing room around the timeframe and raw/workspace controls. */
+.chart-toolbar{
+  padding-top:2px!important;
+  padding-bottom:2px!important;
+  margin-top:1px!important;
+  margin-bottom:1px!important;
+  box-sizing:border-box!important;
+}
+.chart-toolbar .timeframe-group{
+  padding-top:2px!important;
+  padding-bottom:2px!important;
+  box-sizing:border-box!important;
+}
+.chart-mode-row{
+  padding-top:2px!important;
+  padding-bottom:2px!important;
+  margin-top:1px!important;
+  margin-bottom:3px!important;
+  box-sizing:border-box!important;
+}
+.chart-mode-row>.chart-mode-tabs{
+  padding-top:2px!important;
+  padding-bottom:2px!important;
+  box-sizing:border-box!important;
+  align-items:center!important;
+}
+.chart-mode-row .chart-mode-tab,
+.chart-mode-row .chart-mode-create{
+  margin-top:1px!important;
+  margin-bottom:1px!important;
+}
+
+/* PR27: slightly enlarge the main chart without changing indicator panel sizes. */
+@media(max-width:760px){
+  .chart-toolbar{
+    height:27px!important;
+    min-height:27px!important;
+    flex-basis:27px!important;
+  }
+  .chart-container{
+    height:37vh!important;
+    min-height:225px!important;
+    max-height:375px!important;
+    flex:0 0 auto!important;
+  }
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(50vh,580px)!important;
+    min-height:310px!important;
+    max-height:580px!important;
+    flex:0 0 auto!important;
+  }
+}
+
+/* PR27: use EMREBARTIN branding in the compact top bar. */
+.brand{min-width:0!important;gap:7px!important}
+.brand-text{min-width:0!important}
+.brand-text strong{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:1px!important;
+  line-height:1.03!important;
+}
+.brand-text strong span{
+  margin-left:0!important;
+  font-size:.82em!important;
+  letter-spacing:.035em!important;
+}
+.brand-text small{font-size:6.5px!important;letter-spacing:.12em!important}
+
+/* PR28: move 24h volume below the low row and gently enlarge quote values. */
+.quote-high{margin-top:2px!important}
+.quote-high b{font-size:10px!important}
+.quote-extremes b{font-size:9.5px!important}
+.quote-volume b{font-size:8px!important}
+@media(max-width:760px){
+  .quote-high{margin-top:2px!important}
+  .quote-high b{font-size:7px!important}
+  .quote-details{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-end!important;
+    justify-content:center!important;
+    gap:2px!important;
+  }
+  .quote-extremes b{font-size:6.5px!important}
+  .quote-volume{
+    display:block!important;
+    align-self:flex-end!important;
+    margin:0!important;
+    font-size:6.3px!important;
+    line-height:1.1!important;
+  }
+  .quote-volume b,.quote-volume span{font-size:6.3px!important;line-height:1.1!important}
+}
