@@ -1747,3 +1747,20 @@ html,body,.app-shell{background:#05070b!important}
     max-height:660px!important;
   }
 }
+
+
+/* PR32: one more small reduction of the primary chart viewport. */
+@media(max-width:760px){
+  .chart-container{
+    height:42vh!important;
+    min-height:252px!important;
+    max-height:430px!important;
+  }
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(56vh,650px)!important;
+    min-height:336px!important;
+    max-height:650px!important;
+  }
+}
