@@ -77,16 +77,17 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest223' versionCode='34' versionName='2.3.7-drawing-test'"
-          echo "Package, version and v2/v3 signature verification passed."
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest223' versionCode='35' versionName='2.3.8-drawing-test'"
+          grep -qi "Signer #1 certificate SHA-256 digest: 06f7355eb16afb026e1ff84a4b99a5864ab694570d0611d61293956db120b257" /tmp/apk-signature.txt
+          echo "Package, version, existing update-signature and v2/v3 scheme verified."
 
       - name: Prepare deliverables
         run: |
           mkdir -p deliver
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk deliver/BYBORA-Market-Desk-Cizim-Testi-2.3.7.apk
-          cp "$HOME/.android/debug.keystore" deliver/BYBORA-Drawing-Test-237.keystore
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk deliver/BYBORA-Market-Desk-Cizim-Testi-2.3.8.apk
+          cp "$HOME/.android/debug.keystore" deliver/BYBORA-Drawing-Test-238.keystore
           cat > deliver/IMZA-VE-KURULUM.txt <<'EOF'
-          BYBORA Market Desk - Cizim Testi 2.3.7
+          BYBORA Market Desk - Cizim Testi 2.3.8
           Package: com.bybora.marketdesk.drawingtest223
           Stoch RSI: RSI 14 / Stochastic 14 / K 3 / D 3
           Signing keystore: BYBORA-Drawing-Test-237.keystore
@@ -99,7 +100,7 @@ jobs:
       - name: Upload verified APK and future-update keystore
         uses: actions/upload-artifact@v4
         with:
-          name: BYBORA-Market-Desk-Cizim-Testi-2.3.7-Verified
+          name: BYBORA-Market-Desk-Cizim-Testi-2.3.8-Verified
           path: deliver/*
           if-no-files-found: error
           retention-days: 90
