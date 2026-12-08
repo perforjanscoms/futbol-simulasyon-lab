@@ -510,13 +510,28 @@
   function setMessage(title, text, action = false) {
     $("chartMessageTitle").textContent = title;
     $("chartMessageText").textContent = text;
-    $("chartMessageAction").hidden = !action;
-    $("chartOverlay").classList.remove("transparent");
-    $("chartOverlay").hidden = false;
+    const button=$("chartMessageAction");
+    const mode=action==="retry"?"retry":action==="reload"?"reload":"settings";
+    button.hidden = !action;
+    button.dataset.action=mode;
+    button.textContent=mode==="retry"?"YENİDEN DENE":mode==="reload"?"UYGULAMAYI YENİDEN YÜKLE":"VERİ BAĞLANTISINI AYARLA";
+    const overlay=$("chartOverlay");
+    overlay.classList.remove("transparent");
+    overlay.classList.toggle("is-loading",title==="Grafik hazırlanıyor"||title==="Grafik motoru yükleniyor");
+    overlay.hidden = false;
   }
 
   function hideMessage() {
+    $("chartOverlay").classList.remove("is-loading");
     $("chartOverlay").hidden = true;
+  }
+
+  function withTimeout(promise,timeoutMs,message) {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),timeoutMs);})
+    ]).finally(()=>clearTimeout(timer));
   }
 
   function setStatus(text, level = "idle") {
@@ -2927,15 +2942,17 @@
     const savedTimeRange=preserveView&&chart?chart.timeScale().getVisibleRange():readSavedTimeRange();
     if (!item) return;
     if (!createChartIfNeeded()) {
-      setMessage("Grafik motoru yüklenemedi","Grafik kitaplığı internetten alınamadı. İnternet bağlantısını kontrol edip yeniden dene.");
+      setMessage("Grafik motoru yüklenemedi","Grafik motoru başlatılamadı. Tekrar yüklemeyi dene.","reload");
       setStatus("GRAFİK MOTORU YOK","warn");return;
     }
     isLoading=true;
+    if(!(preserveView&&bars.length)){
+      const sourceName=marketProviderLabel(item);
+      setMessage("Grafik hazırlanıyor",sourceName+" verisi yükleniyor.");
+    }
     if(isBinanceSpotInstrument(item)){
-      $("chartOverlay").hidden=true;
       setStatus(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · BAĞLANIYOR",binanceMarketSocket?.readyState===window.WebSocket.OPEN?"good":"warn");
     }else{
-      hideMessage();
       setStatus("","warn");
     }
     $("chartSource").textContent=marketProviderLabel(item);
@@ -2947,7 +2964,11 @@
       if(cachedEntry&&Date.now()-cachedEntry.savedAt<CHART_DATA_CACHE_TTL_MS){
         result=cachedEntry.result;
       }else{
-        result=await getMarketData(item,requestedInterval);
+        result=await withTimeout(
+          getMarketData(item,requestedInterval),
+          16000,
+          "Piyasa verisi 16 saniye içinde yanıt vermedi. Bağlantıyı kontrol edip yeniden dene."
+        );
         if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
         marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
         if(marketDataCache.size>30)marketDataCache.delete(marketDataCache.keys().next().value);
@@ -3009,7 +3030,7 @@
         setMessage("BIST veri bağlantısı gerekli","PETKM ve BIST endeksleri için uygulama içinde kendi mum motorumuzu kullanıyoruz. Lisanslı 15 dk gecikmeli istfin API anahtarını ekle; Investing ve TradingView sayfasına yönlendirme yapılmaz.",true);
         setStatus("BIST VERİ ANAHTARI GEREKLİ","warn");
       } else {
-        setMessage("Grafik verisi alınamadı",error.message||"Veri sağlayıcıya ulaşılamadı. Daha sonra tekrar dene.");
+        setMessage("Grafik verisi alınamadı",error.message||"Veri sağlayıcıya ulaşılamadı. Daha sonra tekrar dene.","retry");
         setStatus("VERİ HATASI","warn");
       }
       $("chartSource").textContent=item.provider==="yahoo"?"Yahoo Finance · bağlantı hatası":item.provider?.startsWith("okx")?"OKX · bağlantı hatası":"Binance · bağlantı hatası";
@@ -3234,7 +3255,12 @@
     $("toggleKeyVisibility").addEventListener("click",()=>{
       $("istfinApiKey").type=$("istfinApiKey").type==="password"?"text":"password";
     });
-    $("chartMessageAction").addEventListener("click",openSettings);
+    $("chartMessageAction").addEventListener("click",()=>{
+      const action=$("chartMessageAction").dataset.action;
+      if(action==="retry"){loadChart();return;}
+      if(action==="reload"){window.location.reload();return;}
+      openSettings();
+    });
     $("mobileNav").addEventListener("click",()=>document.body.classList.add("sidebar-open"));
     $("closeSidebar").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
     $("sidebarScrim").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
@@ -3519,6 +3545,8 @@
 
   function init() {
     bindEvents();
+    setMessage("Grafik hazırlanıyor","Grafik motoru başlatılıyor; piyasa verisi yüklenecek.");
+    setStatus("GRAFİK MOTORU YÜKLENİYOR","warn");
     loadWatchQuoteCache();
     window.byBoraAlertPermissionChanged=()=>{
       updateAlertPermissionStatus();
@@ -3555,8 +3583,8 @@
       const timer=setInterval(()=>{
         tries++;
         if(window.LightweightCharts){clearInterval(timer);loadChart();}
-        else if(tries>30){clearInterval(timer);setMessage("Grafik motoru yüklenemedi","İnternet bağlantını kontrol et. Grafik kitaplığı CDN üzerinden yüklenemedi.");setStatus("GRAFİK MOTORU YOK","warn");}
-      },300);
+        else if(tries>16){clearInterval(timer);setMessage("Grafik motoru yüklenemedi","Grafik kitaplığı 4 saniye içinde başlatılamadı. Tekrar yüklemeyi dene.","reload");setStatus("GRAFİK MOTORU YOK","warn");}
+      },250);
     }
     updateClock();setInterval(updateClock,1000);
     restoreNativeBackgroundAlarmState();
