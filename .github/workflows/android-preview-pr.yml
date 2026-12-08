@@ -1,22 +1,23 @@
-name: Build BYBORA Market Desk 2.3.8 Drawing Test APK
+name: Build BYBORA Market Desk 2.3.9 Drawing Test APK
 
 on:
   pull_request:
     branches: [main]
   push:
     branches:
-      - release/marketdesk-2.3.8-drawing-test
+      - release/marketdesk-2.3.9-drawing-test
+      - release/marketdesk-2.3.9-drawing-history
 
 permissions:
   contents: read
 
 concurrency:
-  group: bybora-marketdesk-238-preview-${{ github.event.pull_request.number || github.ref }}
+  group: bybora-marketdesk-239-preview-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build and verify latest 2.3.8 APK
+    name: Build and verify latest 2.3.9 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout exact source
@@ -59,16 +60,16 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest238' versionCode='35' versionName='2.3.8-drawing-test'"
-          echo "Install package, 2.3.8 version and APK signature verified."
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest239' versionCode='35' versionName='2.3.9-drawing-test'"
+          echo "Install package, 2.3.9 version and APK signature verified."
 
       - name: Prepare APK
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Cizim-Testi-2.3.8.apk
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Cizim-Testi-2.3.9.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BYBORA-Market-Desk-Cizim-Testi-2.3.8
-          path: BYBORA-Market-Desk-Cizim-Testi-2.3.8.apk
+          name: BYBORA-Market-Desk-Cizim-Testi-2.3.9
+          path: BYBORA-Market-Desk-Cizim-Testi-2.3.9.apk
           if-no-files-found: error
           retention-days: 90
