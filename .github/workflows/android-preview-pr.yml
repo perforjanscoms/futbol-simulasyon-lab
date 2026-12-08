@@ -84,8 +84,8 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest240' versionCode='39' versionName='2.4.2-drawing-test'"
-          echo "Install package, 2.4.1 version and APK signature verified."
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest242' versionCode='39' versionName='2.4.2-drawing-test'"
+          echo "Install package, 2.4.2 version and APK signature verified."
 
       - name: Prepare APK
         run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Cizim-Testi-2.4.2.apk
