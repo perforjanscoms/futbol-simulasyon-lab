@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1321"><meta name="description" content="Futbol, basketbol ve NBA için istatistiksel maç simülasyonu; sanal bahis oranı ve kupon laboratuvarı.">
-  <title>Futbol & Basketbol Simülasyon Laboratuvarı</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="basketball.css?v=20261209">
+  <title>Futbol & Basketbol Simülasyon Laboratuvarı</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="basketball.css?v=20261209-team-ratings">
 </head>
 <body>
 <header class="topbar"><a class="brand" href="#top"><span class="brand-mark">⚽</span><span>FUTBOL<span class="brand-accent">LAB</span><small>MAÇ SİMÜLASYON MERKEZİ</small></span></a><div class="top-actions"><span class="status"><i></i> Yerel model aktif</span><button id="exportBtn" class="button subtle">Verileri dışa aktar</button><label class="button subtle import-label">Veri içe aktar<input id="importFile" type="file" accept=".json,.csv,application/json,text/csv"></label></div></header>
@@ -75,5 +75,5 @@
   <section class="panel teams-panel"><div class="section-head"><div><span class="kicker">TAKIM VERİTABANI</span><h2>Takım havuzu</h2></div><div class="team-count" id="teamCount">655 takım</div></div><div class="team-tools"><input id="teamSearch" placeholder="Takım adıyla ara..."><div class="tabs compact"><button class="tab active" data-filter="all">Tümü</button><button class="tab" data-filter="club">Kulüpler</button><button class="tab" data-filter="national">Milli takımlar</button></div></div><div id="teamChips" class="team-chips"></div><div class="list-footer" id="listFooter"></div></section>
   <footer><span>FUTBOL LAB · Bağımsız istatistiksel simülatör</span><span>Veri kaynağı: SanalMaç'ın herkese açık takım listesi · Model: açık Poisson + rating yaklaşımı</span></footer>
 </main>
-<script src="app.js?v=20261109-score-sampling"></script><script src="basketball.js?v=20261209"></script>
+<script src="app.js?v=20261109-score-sampling"></script><script src="basketball.js?v=20261209-team-ratings"></script>
 </body></html>
