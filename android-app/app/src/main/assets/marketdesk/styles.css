@@ -115,6 +115,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-o
 .chart-overlay.transparent{background:transparent;backdrop-filter:none;pointer-events:none;align-items:flex-start;justify-content:flex-start}
 .chart-message{width:min(370px,calc(100% - 32px));padding:22px 20px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(145deg,#15263a,#101b2a);box-shadow:0 20px 55px rgba(0,0,0,.28);text-align:center}
 .chart-message .message-symbol{display:block;margin-bottom:8px;color:var(--teal);font-size:23px}
+.chart-overlay.is-loading .message-symbol{width:30px;height:30px;margin:0 auto 12px;border:2px solid rgba(69,214,195,.22);border-top-color:var(--teal);border-radius:50%;font-size:0;animation:bybora-chart-spin .85s linear infinite}
+@keyframes bybora-chart-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.chart-overlay.is-loading .message-symbol{animation:none}}
 .chart-message strong{display:block;color:#e6eef8;font:700 15px Manrope,sans-serif}
 .chart-message p{margin:7px 0 13px;color:#93a6bc;font-size:10px;line-height:1.8}
 .primary-button,.secondary-button{min-height:36px;padding:0 13px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:.025em}
