@@ -124,6 +124,10 @@ public final class MainActivity extends Activity {
                 String host = requestUri.getHost();
                 if ("api.istfin.com".equalsIgnoreCase(host) ||
                         "data-api.binance.vision".equalsIgnoreCase(host) ||
+                        "api.binance.com".equalsIgnoreCase(host) ||
+                        "api1.binance.com".equalsIgnoreCase(host) ||
+                        "api2.binance.com".equalsIgnoreCase(host) ||
+                        "api3.binance.com".equalsIgnoreCase(host) ||
                         "query1.finance.yahoo.com".equalsIgnoreCase(host) ||
                         "fapi.binance.com".equalsIgnoreCase(host) ||
                         "www.okx.com".equalsIgnoreCase(host) ||
