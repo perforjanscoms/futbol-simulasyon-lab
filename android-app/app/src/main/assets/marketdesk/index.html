@@ -197,10 +197,32 @@
           </div>
 
           <div class="deck-panel" id="indicatorDeck">
+            <div class="moving-average-settings">
+              <div class="moving-average-heading">
+                <span>HAREKETLİ ORTALAMALAR</span>
+                <small>4 bağımsız EMA / SMA kanalı</small>
+              </div>
+              <div class="moving-average-grid">
+                <div class="moving-average-slot" data-slot="1">
+                  <label class="moving-average-enable"><input id="maSlot1Enabled" type="checkbox" checked><b>ORTALAMA 1</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot1Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot1Period" type="number" min="2" max="2000" value="20" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="2">
+                  <label class="moving-average-enable"><input id="maSlot2Enabled" type="checkbox" checked><b>ORTALAMA 2</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot2Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot2Period" type="number" min="2" max="2000" value="50" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="3">
+                  <label class="moving-average-enable"><input id="maSlot3Enabled" type="checkbox" checked><b>ORTALAMA 3</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot3Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot3Period" type="number" min="2" max="2000" value="100" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="4">
+                  <label class="moving-average-enable"><input id="maSlot4Enabled" type="checkbox" checked><b>ORTALAMA 4</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot4Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot4Period" type="number" min="2" max="2000" value="200" inputmode="numeric"></label></div>
+                </div>
+              </div>
+              <button id="applyMaSlots" class="secondary-button moving-average-apply" type="button">UYGULA / KAYDET</button>
+            </div>
             <div class="indicator-catalog">
-              <button class="indicator-chip" data-study="EMA20"><b>EMA</b><span>20</span></button>
-              <button class="indicator-chip" data-study="EMA50"><b>EMA</b><span>50</span></button>
-              <button class="indicator-chip" data-study="SMA200"><b>SMA</b><span>200</span></button>
               <button class="indicator-chip" data-study="BB"><b>BB</b><span>20/2</span></button>
               <button class="indicator-chip" data-study="VWAP"><b>VWAP</b></button>
               <button class="indicator-chip" data-study="STOCHRSI"><b>STOCH RSI</b><span>14/14/3/3</span></button>
@@ -225,8 +247,7 @@
             </div>
             </div>
             <div class="macd-parameter-row overlay-parameter-row">
-              <span class="macd-parameter-title">SMA & BOLLINGER AYARLARI</span>
-              <label>SMA periyodu <input id="smaPeriod" type="number" min="2" max="2000" value="200"></label>
+              <span class="macd-parameter-title">BOLLINGER BANDS AYARLARI</span>
               <label>BB periyodu <input id="bbPeriod" type="number" min="2" max="1000" value="20"></label>
               <label>BB sapma <input id="bbDeviation" type="number" min="0.1" max="10" step="0.1" value="2"></label>
               <button id="applyOverlayParams" class="secondary-button" type="button">Uygula / Kaydet</button>
