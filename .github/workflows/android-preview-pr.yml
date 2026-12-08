@@ -93,13 +93,13 @@ jobs:
           echo "APK signing certificate verified: $ACTUAL"
 
       - name: Prepare preview APK
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Trend-Fix-Preview.apk
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-2.3.6-StochRSI-14-14-3-3.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BYBORA-Market-Desk-Trend-Fix-Preview
-          path: BYBORA-Market-Desk-Trend-Fix-Preview.apk
+          name: BYBORA-Market-Desk-2.3.6-StochRSI-14-14-3-3
+          path: BYBORA-Market-Desk-2.3.6-StochRSI-14-14-3-3.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -108,9 +108,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          TAG="bybora-market-desk-trend-fix-pr-${{ github.event.pull_request.number }}-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" BYBORA-Market-Desk-Trend-Fix-Preview.apk \
+          TAG="bybora-market-desk-2-3-6-stochrsi-pr-${{ github.event.pull_request.number }}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" BYBORA-Market-Desk-2.3.6-StochRSI-14-14-3-3.apk \
             --target "$PR_HEAD_SHA" \
-            --title "BYBORA Market Desk · Trend Fix PR Preview ${GITHUB_RUN_NUMBER}" \
-            --notes "BYBORA Market Desk 2.3.2-fast. Updated chart switching and live quote refresh. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
+            --title "BYBORA Market Desk · 2.3.6 Stoch RSI 14/14/3/3 · PR Preview ${GITHUB_RUN_NUMBER}" \
+            --notes "Android preview build. Stoch RSI defaults and one-time migration set RSI 14 / Stochastic 14 / K 3 / D 3. Package ID remains com.bybora.marketdesk.fastdesk2. Source commit: $PR_HEAD_SHA. Pull request: #${{ github.event.pull_request.number }}." \
             --prerelease
