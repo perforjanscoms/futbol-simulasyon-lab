@@ -310,6 +310,10 @@
   let chartRequestId = 0;
   const marketDataCache = new Map();
   const CHART_DATA_CACHE_TTL_MS = 90 * 1000;
+  const PERSISTENT_CHART_CACHE_PREFIX = "bybora_marketdesk_chart_cache_v1:";
+  const PERSISTENT_CHART_CACHE_INDEX_KEY = "bybora_marketdesk_chart_cache_index_v1";
+  const PERSISTENT_CHART_CACHE_MAX_ENTRIES = 8;
+  const PERSISTENT_CHART_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
   let symbolSearchTimer = null;
   let searchRequestId = 0;
   const binanceLiveQuotes = new Map();
@@ -532,6 +536,51 @@
       Promise.resolve(promise),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),timeoutMs);})
     ]).finally(()=>clearTimeout(timer));
+  }
+
+  function persistentChartCacheStorageKey(cacheKey) {
+    return PERSISTENT_CHART_CACHE_PREFIX + encodeURIComponent(cacheKey);
+  }
+
+  function readPersistentChartCache(cacheKey) {
+    try {
+      const entry = JSON.parse(localStorage.getItem(persistentChartCacheStorageKey(cacheKey)) || "null");
+      if (!entry || !Number.isFinite(Number(entry.savedAt)) ||
+          Date.now() - Number(entry.savedAt) > PERSISTENT_CHART_CACHE_MAX_AGE_MS ||
+          !Array.isArray(entry.result?.bars) || !entry.result.bars.length) return null;
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  function writePersistentChartCache(cacheKey, result) {
+    try {
+      if (!Array.isArray(result?.bars) || !result.bars.length) return;
+      const key = persistentChartCacheStorageKey(cacheKey);
+      const entry = {
+        savedAt: Date.now(),
+        result: {
+          bars: result.bars,
+          stochWarmupBars: Array.isArray(result.stochWarmupBars) ? result.stochWarmupBars : [],
+          quote: result.quote || null,
+          source: result.source || "",
+          delay: result.delay || ""
+        }
+      };
+      localStorage.setItem(key, JSON.stringify(entry));
+      let index = JSON.parse(localStorage.getItem(PERSISTENT_CHART_CACHE_INDEX_KEY) || "[]");
+      if (!Array.isArray(index)) index = [];
+      index = index.filter(value => value !== key);
+      index.unshift(key);
+      while (index.length > PERSISTENT_CHART_CACHE_MAX_ENTRIES) {
+        const expiredKey = index.pop();
+        try { localStorage.removeItem(expiredKey); } catch {}
+      }
+      localStorage.setItem(PERSISTENT_CHART_CACHE_INDEX_KEY, JSON.stringify(index));
+    } catch {
+      // If device storage is full or unavailable, chart loading continues from the network.
+    }
   }
 
   function setStatus(text, level = "idle") {
@@ -926,7 +975,7 @@
       return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
     }
     const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
-    return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+    return {bars:history,stochWarmupBars:[],quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
   }
 
     function mapChartInterval(item, interval) {
@@ -2946,10 +2995,7 @@
       setStatus("GRAFİK MOTORU YOK","warn");return;
     }
     isLoading=true;
-    if(!(preserveView&&bars.length)){
-      const sourceName=marketProviderLabel(item);
-      setMessage("Grafik hazırlanıyor",sourceName+" verisi yükleniyor.");
-    }
+    hideMessage();
     if(isBinanceSpotInstrument(item)){
       setStatus(binanceMarketSocket?.readyState===window.WebSocket.OPEN?"BINANCE · CANLI":"BINANCE · BAĞLANIYOR",binanceMarketSocket?.readyState===window.WebSocket.OPEN?"good":"warn");
     }else{
@@ -2960,9 +3006,26 @@
     try {
       const cacheKey=requestedSymbol+"|"+requestedInterval;
       const cachedEntry=marketDataCache.get(cacheKey);
+      const hasFreshMemoryCache=cachedEntry&&Date.now()-cachedEntry.savedAt<CHART_DATA_CACHE_TTL_MS;
+      const persistentEntry=hasFreshMemoryCache?null:readPersistentChartCache(cacheKey);
       let result;
-      if(cachedEntry&&Date.now()-cachedEntry.savedAt<CHART_DATA_CACHE_TTL_MS){
+      if(hasFreshMemoryCache){
         result=cachedEntry.result;
+      }else if(persistentEntry){
+        // Render the last saved candles immediately, then refresh them without blocking the chart.
+        result=persistentEntry.result;
+        marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
+        withTimeout(
+          getMarketData(item,requestedInterval),
+          16000,
+          "Arka plan piyasa verisi yenilenemedi."
+        ).then(freshResult=>{
+          marketDataCache.set(cacheKey,{result:freshResult,savedAt:Date.now()});
+          writePersistentChartCache(cacheKey,freshResult);
+          if(requestId===chartRequestId&&activeSymbol===requestedSymbol&&activeInterval===requestedInterval){
+            loadChart(true);
+          }
+        }).catch(()=>{});
       }else{
         result=await withTimeout(
           getMarketData(item,requestedInterval),
@@ -2971,6 +3034,7 @@
         );
         if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
         marketDataCache.set(cacheKey,{result,savedAt:Date.now()});
+        writePersistentChartCache(cacheKey,result);
         if(marketDataCache.size>30)marketDataCache.delete(marketDataCache.keys().next().value);
       }
       if(requestId!==chartRequestId||activeSymbol!==requestedSymbol||activeInterval!==requestedInterval)return;
@@ -3545,8 +3609,8 @@
 
   function init() {
     bindEvents();
-    setMessage("Grafik hazırlanıyor","Grafik motoru başlatılıyor; piyasa verisi yüklenecek.");
-    setStatus("GRAFİK MOTORU YÜKLENİYOR","warn");
+    hideMessage();
+    setStatus("","idle");
     loadWatchQuoteCache();
     window.byBoraAlertPermissionChanged=()=>{
       updateAlertPermissionStatus();
