@@ -1,5 +1,5 @@
-# 2.4.9 follow-up signed rebuild
-name: Build BYBORA Market Desk 2.4.9 Drawing Test APK
+# 2.4.10 follow-up signed rebuild
+name: Build BYBORA Market Desk 2.4.10 Drawing Test APK
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ on:
       - release/marketdesk-2.4.1-drawing-test
       - release/marketdesk-2.4.1-market-data-fallback
       - release/marketdesk-2.4.1-stochrsi-alignment
-      - release/marketdesk-2.4.9-chart-width-adjustment
+      - release/marketdesk-2.4.10-chart-width-adjustment
       - release/marketdesk-2.4.1-drawing-history
 
 permissions:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify latest 2.4.9 APK
+    name: Build and verify latest 2.4.10 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout exact source
@@ -86,16 +86,16 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest242' versionCode='46' versionName='2.4.9-drawing-test'"
-          echo "Install package, 2.4.9 version and APK signature verified."
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest242' versionCode='47' versionName='2.4.10-drawing-test'"
+          echo "Install package, 2.4.10 version and APK signature verified."
 
       - name: Prepare APK
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk EMREBARTIN-Piyasa-Izleyici-2.4.9.apk
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk EMREBARTIN-Piyasa-Izleyici-2.4.10.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EMREBARTIN-Piyasa-Izleyici-2.4.9
-          path: EMREBARTIN-Piyasa-Izleyici-2.4.9.apk
+          name: EMREBARTIN-Piyasa-Izleyici-2.4.10
+          path: EMREBARTIN-Piyasa-Izleyici-2.4.10.apk
           if-no-files-found: error
           retention-days: 90

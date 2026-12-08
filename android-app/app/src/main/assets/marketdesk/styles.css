@@ -1650,9 +1650,9 @@ html,body,.app-shell{background:#05070b!important}
 /* PR30: enlarge the primary chart viewport and make 24h quote figures readable. */
 @media(max-width:760px){
   .chart-container{
-    height:45vh!important;
-    min-height:270px!important;
-    max-height:460px!important;
+    height:44vh!important;
+    min-height:264px!important;
+    max-height:450px!important;
     flex:0 0 auto!important;
   }
   .instrument-bar{
@@ -1714,9 +1714,9 @@ html,body,.app-shell{background:#05070b!important}
 }
 @media(min-width:761px){
   .chart-container{
-    height:min(60vh,690px)!important;
-    min-height:360px!important;
-    max-height:690px!important;
+    height:min(58vh,670px)!important;
+    min-height:348px!important;
+    max-height:670px!important;
     flex:0 0 auto!important;
   }
   .quote-high span,.quote-extremes>span{
