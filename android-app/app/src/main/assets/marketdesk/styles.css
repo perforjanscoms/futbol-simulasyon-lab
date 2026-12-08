@@ -1472,11 +1472,58 @@ html,body,.app-shell{background:#05070b!important}
 }
 
 
-/* Slightly inset the plotting surface while keeping the full-width toolbar. */
+/* PR26: remove horizontal chart gutters and rebalance the indicator stack. */
+.chart-workspace{
+  margin-left:-20px!important;
+  margin-right:-20px!important;
+}
 .chart-container,.workspace-chart-container{
-  width:calc(100% - 14px);
-  margin-left:auto;
-  margin-right:auto;
-  box-sizing:border-box;
-  border-radius:5px;
+  width:100%!important;
+  margin-left:0!important;
+  margin-right:0!important;
+  box-sizing:border-box!important;
+  border-radius:0!important;
+}
+@media(max-width:1050px){
+  .chart-workspace{
+    margin-left:-15px!important;
+    margin-right:-15px!important;
+  }
+}
+@media(max-width:760px){
+  .chart-workspace{
+    margin-left:-9px!important;
+    margin-right:-9px!important;
+  }
+  /* Shorten the main price chart so the complete MACD panel has room below. */
+  .chart-container{
+    height:35vh!important;
+    min-height:215px!important;
+    max-height:360px!important;
+    flex:0 0 auto!important;
+  }
+  .lower-chart-wrap.stoch-rsi-chart-wrap{
+    height:116px!important;
+    flex:0 0 116px!important;
+  }
+  .lower-chart-wrap.macd-chart-wrap{
+    height:126px!important;
+    flex:0 0 126px!important;
+  }
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(48vh,560px)!important;
+    min-height:300px!important;
+    max-height:560px!important;
+    flex:0 0 auto!important;
+  }
+  .lower-chart-wrap.stoch-rsi-chart-wrap{
+    height:116px!important;
+    flex:0 0 116px!important;
+  }
+  .lower-chart-wrap.macd-chart-wrap{
+    height:126px!important;
+    flex:0 0 126px!important;
+  }
 }
