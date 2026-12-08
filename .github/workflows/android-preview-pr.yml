@@ -1,4 +1,4 @@
-name: Build BYBORA Market Desk 2.4.1 Drawing Test APK
+name: Build BYBORA Market Desk 2.4.2 Drawing Test APK
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify latest 2.4.1 APK
+    name: Build and verify latest 2.4.2 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout exact source
@@ -82,16 +82,16 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest240' versionCode='38' versionName='2.4.1-drawing-test'"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest240' versionCode='39' versionName='2.4.2-drawing-test'"
           echo "Install package, 2.4.1 version and APK signature verified."
 
       - name: Prepare APK
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Cizim-Testi-2.4.1.apk
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Cizim-Testi-2.4.2.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BYBORA-Market-Desk-Cizim-Testi-2.4.1
-          path: BYBORA-Market-Desk-Cizim-Testi-2.4.1.apk
+          name: BYBORA-Market-Desk-Cizim-Testi-2.4.2
+          path: BYBORA-Market-Desk-Cizim-Testi-2.4.2.apk
           if-no-files-found: error
           retention-days: 90
