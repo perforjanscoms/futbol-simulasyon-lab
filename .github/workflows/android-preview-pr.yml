@@ -60,7 +60,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest239' versionCode='35' versionName='2.3.9-drawing-test'"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest239' versionCode='36' versionName='2.3.9-drawing-test'"
           echo "Install package, 2.3.9 version and APK signature verified."
 
       - name: Prepare APK
