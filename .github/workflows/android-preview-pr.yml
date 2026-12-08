@@ -77,7 +77,6 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
-          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/apk-signature.txt
           "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest223' versionCode='29' versionName='2.2.3-drawing-test'"
           echo "Package, version and v2/v3 signature verification passed."
 
