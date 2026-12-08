@@ -14,19 +14,9 @@ android {
         versionName '2.3.8'
     }
 
-    signingConfigs {
-        drawingTest {
-            storeFile file("${System.getenv('HOME') ?: System.getProperty('user.home')}/.android/debug.keystore")
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-    }
-
     buildTypes {
         debug {
-            signingConfig signingConfigs.drawingTest
-            applicationIdSuffix '.drawingtest223'
+            applicationIdSuffix '.drawingtest238'
             versionNameSuffix '-drawing-test'
         }
         release {
