@@ -2,7 +2,7 @@ name: Build BYBORA Market Desk APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/marketdesk-2.4.2-chart-layout-ma]
     paths:
       - 'android-app/**'
       - 'piyasa-terminal/**'
