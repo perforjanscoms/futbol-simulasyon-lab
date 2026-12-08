@@ -3,6 +3,13 @@
 
   const $ = id => document.getElementById(id);
   const BINANCE = "https://data-api.binance.vision/api/v3";
+  const BINANCE_SPOT_API_BASES = [
+    "https://data-api.binance.vision/api/v3",
+    "https://api.binance.com/api/v3",
+    "https://api1.binance.com/api/v3",
+    "https://api2.binance.com/api/v3",
+    "https://api3.binance.com/api/v3"
+  ];
   const BINANCE_FUTURES = "https://fapi.binance.com";
   const OKX = "https://www.okx.com";
   const STOCK_ANALYSIS = "https://stockanalysis.com/list/borsa-istanbul/";
@@ -776,19 +783,58 @@
   }
 
   async function fetchBinanceBars(pair, interval) {
-    const url = new URL(BINANCE + "/klines");
-    url.searchParams.set("symbol", pair);
-    url.searchParams.set("interval", mapBinanceInterval(interval));
-    url.searchParams.set("limit", "1000");
-    const response = await fetch(url.toString(), {cache:"no-store"});
-    if (!response.ok) throw new Error("Binance mum verisi alınamadı (" + response.status + ").");
-    const raw = await response.json();
-    if (!Array.isArray(raw) || !raw.length) throw new Error("Bu Binance paritesi için mum verisi bulunamadı.");
-    return raw.map(row => ({
-      time:Math.floor(Number(row[0])/1000),
-      open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),
-      volume:Number(row[5])||0
+    const controllers = [];
+    const launchTimers = [];
+    let cancelled = false;
+    const requestFrom = async base => {
+      const controller = new AbortController();
+      controllers.push(controller);
+      const timeout = setTimeout(() => controller.abort(), 7500);
+      try {
+        const url = new URL(base + "/klines");
+        url.searchParams.set("symbol", pair);
+        url.searchParams.set("interval", mapBinanceInterval(interval));
+        url.searchParams.set("limit", "1000");
+        const response = await fetch(url.toString(), {cache:"no-store",signal:controller.signal});
+        if (!response.ok) throw new Error(base + " HTTP " + response.status);
+        const raw = await response.json();
+        if (!Array.isArray(raw) || !raw.length) throw new Error(base + " boş mum verisi döndürdü.");
+        const rows = raw.map(row => ({
+          time:Math.floor(Number(row[0])/1000),
+          open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),
+          volume:Number(row[5])||0
+        })).filter(row => Number.isFinite(row.time) && Number.isFinite(row.close));
+        if (!rows.length) throw new Error(base + " geçerli mum verisi döndürmedi.");
+        return rows;
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error(base + " bağlantı zaman aşımına uğradı.");
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+
+    const attempts = BINANCE_SPOT_API_BASES.map((base,index) => new Promise((resolve,reject) => {
+      const timer = setTimeout(() => {
+        if (cancelled) return;
+        requestFrom(base).then(resolve,reject);
+      }, index * 180);
+      launchTimers.push(timer);
     }));
+    try {
+      return await Promise.any(attempts);
+    } catch (error) {
+      const details = Array.isArray(error?.errors)
+        ? error.errors.map(entry => entry?.message).filter(Boolean).slice(0,3).join(" · ")
+        : error?.message;
+      throw new Error("Binance mum verisi alternatif sunuculardan alınamadı. " + (details || "İnternet bağlantısını kontrol et."));
+    } finally {
+      cancelled = true;
+      launchTimers.forEach(clearTimeout);
+      controllers.forEach(controller => {
+        try { controller.abort(); } catch {}
+      });
+    }
   }
 
   async function fetchBinanceFuturesBars(pair,interval){
@@ -974,8 +1020,33 @@
       const [history,quote]=await Promise.all([fetchOkxBars(item.pair,interval),quotePromise]);
       return {bars:history.slice(-500),stochWarmupBars:history.slice(0,-500),quote,source:item.provider==="okxSwap"?"OKX Perpetual":"OKX Spot",delay:"OKX · gerçek zamanlı"};
     }
-    const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
-    return {bars:history,stochWarmupBars:[],quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+    try {
+      const [history,quote]=await Promise.all([fetchBinanceBars(item.pair,mapChartInterval(item,interval)),quotePromise]);
+      return {bars:history,stochWarmupBars:[],quote,source:"Binance public market data",delay:"Binance spot · gerçek zamanlı"};
+    } catch (binanceError) {
+      // Public fallback providers keep the chart usable when Binance endpoints are unavailable on a mobile network.
+      const okxPair=String(item.pair||"").replace(/USDT$/,"-USDT");
+      const yahooPair=String(item.pair||"").replace(/(USDT|BUSD|USDC)$/,"-USD");
+      const fallbacks=[];
+      if(okxPair!==item.pair&&/^[A-Z0-9]+-USDT$/.test(okxPair)){
+        fallbacks.push(fetchOkxBars(okxPair,interval).then(history=>({
+          bars:history.slice(-1000),quote:null,source:"OKX Spot · Binance yedek",delay:"Kripto · OKX yedek piyasa verisi"
+        })));
+      }
+      if(yahooPair!==item.pair&&/^[A-Z0-9]+-USD$/.test(yahooPair)){
+        fallbacks.push(fetchYahooBars(yahooPair,interval).then(result=>({
+          bars:result.bars.slice(-1000),quote:result.quote,source:"Yahoo Finance · Binance yedek",
+          delay:"Kripto · Yahoo Finance referans verisi (gecikmeli)"
+        })));
+      }
+      if(fallbacks.length){
+        try{
+          const backup=await Promise.any(fallbacks);
+          if(backup.bars.length)return {...backup,stochWarmupBars:[]};
+        }catch{}
+      }
+      throw binanceError;
+    }
   }
 
     function mapChartInterval(item, interval) {
