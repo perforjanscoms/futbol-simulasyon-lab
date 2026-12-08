@@ -1470,3 +1470,13 @@ html,body,.app-shell{background:#05070b!important}
   .moving-average-slot{padding:6px}
   .moving-average-fields input,.moving-average-fields select{height:25px;font-size:8px}
 }
+
+
+/* Slightly inset the plotting surface while keeping the full-width toolbar. */
+.chart-container,.workspace-chart-container{
+  width:calc(100% - 14px);
+  margin-left:auto;
+  margin-right:auto;
+  box-sizing:border-box;
+  border-radius:5px;
+}
