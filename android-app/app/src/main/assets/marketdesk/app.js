@@ -18,6 +18,7 @@
   const STUDY_MIGRATION_KEY = "bybora_study_catalog_migrated_v2";
   const OVERLAY_STUDY_MIGRATION_KEY = "bybora_sma_bb_default_migrated_v1";
   const STOCH_RSI_KEY = "bybora_stochrsi_params_v1";
+  const STOCH_RSI_1433_MIGRATION_KEY = "bybora_stochrsi_1433_migrated_v1";
   const OVERLAY_PARAMS_KEY = "bybora_overlay_params_v1";
   const MARKET_CATALOG_KEY = "bybora_market_catalogs_v2";
   const MARKET_CATALOG_TTL = 12 * 60 * 60 * 1000;
@@ -236,11 +237,16 @@
   let macdParams=loadMacdParams();
 
   function loadStochRsiParams(){
-    const defaults={rsi:125,stoch:54,k:4,d:324};
+    const defaults={rsi:14,stoch:14,k:3,d:3};
     try{
+      const migrated=localStorage.getItem(STOCH_RSI_1433_MIGRATION_KEY)==="1";
+      if(!migrated){
+        localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));
+        localStorage.setItem(STOCH_RSI_1433_MIGRATION_KEY,"1");
+        return defaults;
+      }
       const value=JSON.parse(localStorage.getItem(STOCH_RSI_KEY)||"null");
-      const oldDefaults=!value||(Number(value.rsi)===14&&Number(value.stoch)===14&&Number(value.k)===3&&Number(value.d)===3);
-      if(oldDefaults){localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));return defaults;}
+      if(!value){localStorage.setItem(STOCH_RSI_KEY,JSON.stringify(defaults));return defaults;}
       const bounded=(v,min,max,fallback)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(v))?Number(v):fallback)));
       return {rsi:bounded(value.rsi,2,500,defaults.rsi),stoch:bounded(value.stoch,2,500,defaults.stoch),k:bounded(value.k,1,200,defaults.k),d:bounded(value.d,1,500,defaults.d)};
     }catch{return defaults;}
