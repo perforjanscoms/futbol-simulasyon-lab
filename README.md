@@ -54,7 +54,7 @@ API-Football'ın ücretsiz planı günlük 100 istektir. Sağlayıcı fikstür u
 
 Yeni **Basketbol / NBA** modülü futbol simülatörünü kaldırmaz; aynı uygulamaya ikinci bir spor motoru olarak eklenir.
 
-- NBA için 30 takım, ayrıca EuroLeague ve Türkiye BSL için düzenlenebilir örnek takım havuzları bulunur. Özel takım havuzuna kullanıcı kendi takımlarını ekleyebilir.
+- NBA için 30 takım, ayrıca Beşiktaş'ın da eklendiği EuroLeague ve Türkiye BSL için düzenlenebilir örnek takım havuzları bulunur. Özel takım havuzuna kullanıcı kendi takımlarını ekleyebilir.
 - Her takımın güç puanı, hücum ve savunma verimliliği, tempo, form, yorgunluk, dinlenme, üç sayı yüzdesi, ribaund, iç saha avantajı ve istikrar parametreleri düzenlenebilir; değerler tarayıcıda saklanır.
 - Motor, dört çeyrek skorlarını ve beraberlik halinde uzatmayı Monte Carlo yaklaşımıyla 20.000 kez örnekler. Galibiyet olasılıkları, beklenen skor, ilk yarı, çeyrek, toplam sayı, handikap ve takım istatistiği çıktıları üretir.
 - **Bahis Laboratuvarı** bölümünde maç sonucu, sayı handikapı, maç toplamı, ilk yarı toplamı ve takım toplamı pazarları incelenir. Kullanıcı ondalık oranı ve sanal tutarı kendisi girer; model olasılığı, oranın ima ettiği olasılık, adil oran, edge, beklenen değer ve teorik çeyrek-Kelly büyüklüğü hesaplanır.
