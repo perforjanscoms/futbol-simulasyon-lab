@@ -35,7 +35,8 @@
 
   const loadedProfiles = readJson(PROFILE_KEY, {});
   const storedBets = readJson(BETS_KEY, []);
-  let virtualBalance = Number(localStorage.getItem(BANKROLL_KEY));
+  const savedBalance = localStorage.getItem(BANKROLL_KEY);
+  let virtualBalance = savedBalance === null ? 1000 : Number(savedBalance);
   if (!Number.isFinite(virtualBalance) || virtualBalance < 0) virtualBalance = 1000;
   let bets = Array.isArray(storedBets) ? storedBets : [];
   let activeLeague = "nba";
@@ -201,6 +202,7 @@
       renderTeams();
       lastSimulation = null;
       element("bbResults").hidden = true;
+      configureBetPicks();
       evaluateBet();
     });
     element("bbHome").addEventListener("change", e => { homeName = e.target.value; renderProfileEditors(); if (lastSimulation) runSimulation(false); });
