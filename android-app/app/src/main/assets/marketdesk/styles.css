@@ -1730,3 +1730,20 @@ html,body,.app-shell{background:#05070b!important}
   height:72vh!important;
   max-height:none!important;
 }
+
+
+/* PR31: slightly reduce the main chart viewport while keeping candle proportions intact. */
+@media(max-width:760px){
+  .chart-container{
+    height:43vh!important;
+    min-height:258px!important;
+    max-height:440px!important;
+  }
+}
+@media(min-width:761px){
+  .chart-container{
+    height:min(57vh,660px)!important;
+    min-height:342px!important;
+    max-height:660px!important;
+  }
+}

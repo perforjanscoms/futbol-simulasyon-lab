@@ -808,7 +808,7 @@
       rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.04,bottom:.05}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
-        rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
+        rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
       },
       localization:{locale:"tr-TR"}
     });
@@ -2448,7 +2448,7 @@
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
       rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.04,bottom:.05}},
-      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
+      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
       localization:{locale:"tr-TR"}
     });
     workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>{refreshWorkspacePriceScale();renderWorkspaceDrawingOverlay();});
