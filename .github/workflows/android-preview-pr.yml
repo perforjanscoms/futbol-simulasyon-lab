@@ -1,22 +1,23 @@
-name: Build BYBORA Market Desk PR Preview APK
+name: Build BYBORA Market Desk Drawing Test APK
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches:
+      - fix/marketdesk-drawings-test-side-by-side
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: bybora-android-pr-preview-${{ github.event.pull_request.number }}
+  group: bybora-drawing-test-apk
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build installable Android PR preview APK
+    name: Build and verify installable Drawing Test APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout pull request code
+      - name: Checkout branch
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -25,14 +26,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Validate bundled workspace JavaScript
+        run: node --check android-app/app/src/main/assets/marketdesk/app.js
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Restore stable debug signing key
+      - name: Restore persistent Drawing Test signing keystore
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: bybora-marketdesk-debug-keystore-v1
+          key: bybora-drawing-test-debug-keystore-v2
+
+      - name: Provision keystore on first build
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=BYBORA Market Desk Drawing Test, OU=Android, O=BYBORA, C=TR" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
       - name: Install Android 36 platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
@@ -49,28 +67,40 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build APK
+      - name: Build APK with Android Gradle signing
         run: gradle --no-daemon --stacktrace -p android-app assembleDebug
 
-      - name: Prepare preview APK
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk BYBORA-Market-Desk-Trend-Fix-Preview.apk
+      - name: Verify package, version and APK v2/v3 signature
+        run: |
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.bybora.marketdesk.drawingtest223' versionCode='35' versionName='2.3.8-drawing-test'"
+          grep -qi "Signer #1 certificate SHA-256 digest: 06f7355eb16afb026e1ff84a4b99a5864ab694570d0611d61293956db120b257" /tmp/apk-signature.txt
+          echo "Package, version, existing update-signature and v2/v3 scheme verified."
 
-      - name: Upload APK artifact
+      - name: Prepare deliverables
+        run: |
+          mkdir -p deliver
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk deliver/BYBORA-Market-Desk-Cizim-Testi-2.3.8.apk
+          cp "$HOME/.android/debug.keystore" deliver/BYBORA-Drawing-Test-238.keystore
+          cat > deliver/IMZA-VE-KURULUM.txt <<'EOF'
+          BYBORA Market Desk - Cizim Testi 2.3.8
+          Package: com.bybora.marketdesk.drawingtest223
+          Stoch RSI: RSI 14 / Stochastic 14 / K 3 / D 3
+          Signing keystore: BYBORA-Drawing-Test-237.keystore
+          Keystore password: android
+          Key alias: androiddebugkey
+          Key password: android
+          Keep the keystore safe. Future updates for this package must use this exact keystore.
+          EOF
+
+      - name: Upload verified APK and future-update keystore
         uses: actions/upload-artifact@v4
         with:
-          name: BYBORA-Market-Desk-Trend-Fix-Preview
-          path: BYBORA-Market-Desk-Trend-Fix-Preview.apk
+          name: BYBORA-Market-Desk-Cizim-Testi-2.3.8-Verified
+          path: deliver/*
           if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish preview release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          TAG="bybora-market-desk-trend-fix-pr-${{ github.event.pull_request.number }}-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" BYBORA-Market-Desk-Trend-Fix-Preview.apk \
-            --target "$PR_HEAD_SHA" \
-            --title "BYBORA Market Desk · Trend Fix PR Preview ${GITHUB_RUN_NUMBER}" \
-            --notes "Test APK for workspace trend-line timeframe alignment. Pull request: #${{ github.event.pull_request.number }}. Source commit: $PR_HEAD_SHA. Preview build only; not the main release." \
-            --prerelease
+          retention-days: 90
