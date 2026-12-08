@@ -57,6 +57,8 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: bybora-marketdesk-drawingtest240-signing-key-v1
+          restore-keys: |
+            bybora-marketdesk-drawingtest240-signing-key-v1
 
       - name: Create stable signing key when missing
         run: |
