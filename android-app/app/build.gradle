@@ -10,8 +10,8 @@ android {
         applicationId 'com.bybora.marketdesk'
         minSdk 24
         targetSdk 34
-        versionCode 43
-        versionName '2.4.6'
+        versionCode 44
+        versionName '2.4.7'
     }
 
     signingConfigs {

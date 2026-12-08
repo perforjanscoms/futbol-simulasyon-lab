@@ -794,7 +794,7 @@
         background: {type:L.ColorType.Solid,color:"#070a0f"},
         textColor:"#91a3ba",
         fontFamily:"DM Sans, sans-serif",
-        fontSize:compactViewport?8:10
+        fontSize:compactViewport?9:11
       },
       grid: {
         vertLines:{color:"rgba(132,157,188,.065)"},
@@ -805,10 +805,10 @@
         vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},
         horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}
       },
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:60,scaleMargins:{top:.08,bottom:.10}},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.12,bottom:.10}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
-        rightOffset:0,barSpacing:9.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
+        rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
       },
       localization:{locale:"tr-TR"}
     });
@@ -2444,11 +2444,11 @@
     const compactViewport=window.matchMedia("(max-width:760px)").matches;
     workspaceChart=L.createChart(host,{
       autoSize:true,
-      layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?8:10},
+      layout:{background:{type:L.ColorType.Solid,color:"#070a0f"},textColor:"#91a3ba",fontFamily:"DM Sans,sans-serif",fontSize:compactViewport?9:11},
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
-      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?48:60,scaleMargins:{top:.06,bottom:.12}},
-      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:9.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
+      rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.10,bottom:.12}},
+      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:10.5,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
       localization:{locale:"tr-TR"}
     });
     workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>{refreshWorkspacePriceScale();renderWorkspaceDrawingOverlay();});
