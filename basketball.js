@@ -58,7 +58,7 @@
       "Sacramento Kings","San Antonio Spurs","Toronto Raptors","Utah Jazz","Washington Wizards"
     ],
     euro: [
-      "Anadolu Efes","Fenerbahçe Beko","Real Madrid","FC Barcelona","Olympiacos","Panathinaikos",
+      "Anadolu Efes","Fenerbahçe Beko","Beşiktaş","Real Madrid","FC Barcelona","Olympiacos","Panathinaikos",
       "AS Monaco","Bayern Munich","Maccabi Tel Aviv","Partizan","Crvena Zvezda","Virtus Bologna",
       "Olimpia Milano","Baskonia","Zalgiris Kaunas","Valencia Basket","Paris Basketball","ASVEL",
       "Hapoel Tel Aviv","Dubai Basketball"
