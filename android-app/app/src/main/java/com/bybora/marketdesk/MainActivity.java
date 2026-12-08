@@ -10,6 +10,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.media.AudioAttributes;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.View;
@@ -45,11 +50,16 @@ public final class MainActivity extends Activity {
     private static final String APP_START_URL =
             "https://appassets.androidplatform.net/assets/marketdesk/index.html";
     private static final String WEBVIEW_STATE_KEY = "bybora_marketdesk_webview_state";
-    private static final String ALERT_CHANNEL_ID = "bybora_price_alerts";
+    private static final String ALERT_CHANNEL_ID = "bybora_price_alert_sound_v2";
     private static final int REQUEST_POST_NOTIFICATIONS = 1807;
     private static final int REQUEST_SAVE_WATCHLIST = 1808;
     private static final int REQUEST_OPEN_WATCHLIST = 1809;
+    private static final int REQUEST_SAVE_WORKSPACES = 1810;
+    private static final int REQUEST_OPEN_WORKSPACES = 1811;
     private String pendingWatchlistJson;
+    private String pendingWorkspacesJson;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     private WebView webView;
     private FrameLayout root;
@@ -72,6 +82,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         createNotificationChannel();
         createWebView(savedInstanceState);
+        registerNetworkCallback();
     }
 
     private void createWebView(Bundle savedInstanceState) {
@@ -113,6 +124,10 @@ public final class MainActivity extends Activity {
                 String host = requestUri.getHost();
                 if ("api.istfin.com".equalsIgnoreCase(host) ||
                         "data-api.binance.vision".equalsIgnoreCase(host) ||
+                        "api.binance.com".equalsIgnoreCase(host) ||
+                        "api1.binance.com".equalsIgnoreCase(host) ||
+                        "api2.binance.com".equalsIgnoreCase(host) ||
+                        "api3.binance.com".equalsIgnoreCase(host) ||
                         "query1.finance.yahoo.com".equalsIgnoreCase(host) ||
                         "fapi.binance.com".equalsIgnoreCase(host) ||
                         "www.okx.com".equalsIgnoreCase(host) ||
@@ -193,18 +208,99 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        dispatchCurrentNetworkState();
+        dispatchAppResumed();
+    }
+
+    @Override
     protected void onPause() {
         CookieManager.getInstance().flush();
         super.onPause();
     }
 
+    private void registerNetworkCallback() {
+        connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivityManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                dispatchNetworkState(true);
+            }
+
+            @Override
+            public void onLost(Network network) {
+                dispatchCurrentNetworkState();
+            }
+
+            @Override
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+                boolean validated = capabilities != null
+                        && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                dispatchNetworkState(validated);
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+            dispatchCurrentNetworkState();
+        } catch (Exception exception) {
+            Toast.makeText(this, "İnternet durumu izlenemedi.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void dispatchCurrentNetworkState() {
+        if (connectivityManager == null) {
+            dispatchNetworkState(false);
+            return;
+        }
+        try {
+            Network active = connectivityManager.getActiveNetwork();
+            NetworkCapabilities capabilities = active == null ? null
+                    : connectivityManager.getNetworkCapabilities(active);
+            boolean validated = capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            dispatchNetworkState(validated);
+        } catch (Exception exception) {
+            dispatchNetworkState(false);
+        }
+    }
+
+    private void dispatchNetworkState(boolean online) {
+        WebView current = webView;
+        if (current == null) return;
+        current.post(() -> {
+            if (webView != current) return;
+            current.evaluateJavascript(
+                    "window.byBoraNetworkChanged && window.byBoraNetworkChanged(" + online + ")", null);
+        });
+    }
+
+    private void dispatchAppResumed() {
+        WebView current = webView;
+        if (current == null) return;
+        current.post(() -> {
+            if (webView != current) return;
+            current.evaluateJavascript(
+                    "window.byBoraAppResumed && window.byBoraAppResumed()", null);
+        });
+    }
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     ALERT_CHANNEL_ID, "BYBORA Fiyat Alarmları",
                     NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Fiyat seviyesi tetiklendiğinde piyasa alarmı bildirimi.");
+            channel.setDescription("Fiyat seviyesi tetiklendiğinde sesli piyasa alarmı bildirimi.");
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0, 350, 150, 350});
+            AudioAttributes audio = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            channel.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, audio);
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
@@ -232,6 +328,31 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void showPriceAlertNotification(String symbol, String message) {
             runOnUiThread(() -> postPriceAlertNotification(symbol, message));
+        }
+
+        @JavascriptInterface
+        public boolean syncBackgroundPriceAlerts(String json) {
+            return PriceAlertMonitorService.syncAlerts(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public String getBackgroundPriceAlerts() {
+            return PriceAlertMonitorService.getStoredAlerts(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean isBackgroundPriceAlertMonitorRunning() {
+            return PriceAlertMonitorService.monitorRunning;
+        }
+
+        @JavascriptInterface
+        public void saveWorkspaceFile(String json) {
+            runOnUiThread(() -> beginSaveWorkspaceFile(json));
+        }
+
+        @JavascriptInterface
+        public void openWorkspaceFile() {
+            runOnUiThread(() -> beginOpenWorkspaceFile());
         }
 
         @JavascriptInterface
@@ -272,7 +393,9 @@ public final class MainActivity extends Activity {
                 .setStyle(new Notification.BigTextStyle().bigText(message))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
-                .setPriority(Notification.PRIORITY_HIGH)
+                .setPriority(Notification.PRIORITY_MAX)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE)
                 .build();
 
         int notificationId = (int) (System.currentTimeMillis() & 0x7fffffff);
@@ -395,11 +518,38 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void beginSaveWorkspaceFile(String json) {
+        pendingWorkspacesJson = json == null ? "{}" : json;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, "BYBORA-calisma-alanlari.json");
+        try {
+            startActivityForResult(intent, REQUEST_SAVE_WORKSPACES);
+        } catch (ActivityNotFoundException exception) {
+            pendingWorkspacesJson = null;
+            Toast.makeText(this, "Çalışma alanı kaydetme ekranı açılamadı.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void beginOpenWorkspaceFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_OPEN_WORKSPACES);
+        } catch (ActivityNotFoundException exception) {
+            Toast.makeText(this, "Çalışma alanı dosyası seçilemedi.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             pendingWatchlistJson = null;
+            pendingWorkspacesJson = null;
             return;
         }
         Uri uri = data.getData();
@@ -414,6 +564,37 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "İzleme listesi JSON dosyasına kaydedildi.", Toast.LENGTH_LONG).show();
             } catch (Exception exception) {
                 Toast.makeText(this, "İzleme listesi kaydedilemedi.", Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQUEST_SAVE_WORKSPACES) {
+            String content = pendingWorkspacesJson;
+            pendingWorkspacesJson = null;
+            if (content == null) return;
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                if (output == null) throw new IOException("Dosya yazma akışı açılamadı.");
+                output.write(content.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                Toast.makeText(this, "Çalışma alanları JSON dosyasına kaydedildi.", Toast.LENGTH_LONG).show();
+            } catch (Exception exception) {
+                Toast.makeText(this, "Çalışma alanları kaydedilemedi.", Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQUEST_OPEN_WORKSPACES) {
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (input == null) throw new IOException("Dosya okunamadı.");
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    if (output.size() > 5 * 1024 * 1024) throw new IOException("Dosya çok büyük.");
+                }
+                String json = output.toString(StandardCharsets.UTF_8.name());
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.handleWorkspaceImport && window.handleWorkspaceImport(" + JSONObject.quote(json) + ")",
+                            null);
+                }
+            } catch (Exception exception) {
+                Toast.makeText(this, "Çalışma alanı dosyası okunamadı.", Toast.LENGTH_LONG).show();
             }
         } else if (requestCode == REQUEST_OPEN_WATCHLIST) {
             try (InputStream input = getContentResolver().openInputStream(uri);
@@ -448,6 +629,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (networkCallback != null && connectivityManager != null) {
+            try { connectivityManager.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) {}
+            networkCallback = null;
+        }
         if (webView != null) {
             webView.stopLoading();
             webView.setWebChromeClient(null);
