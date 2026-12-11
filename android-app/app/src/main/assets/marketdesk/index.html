@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080e18">
-  <meta name="description" content="BYBORA Market Desk — TradingView tarzı yerel piyasa terminali.">
-  <title>BYBORA Market Desk</title>
+  <meta name="description" content="EMREBARTIN Piyasa İzleyici — TradingView tarzı yerel piyasa terminali.">
+  <title>EMREBARTIN Piyasa İzleyici</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://data-api.binance.vision">
   <link rel="preconnect" href="https://query1.finance.yahoo.com">
@@ -19,16 +19,17 @@
     <header class="topbar">
       <button class="mobile-nav-button" id="mobileNav" aria-label="Piyasa listesini aç">☰</button>
       <div class="brand">
-        <span class="brand-mark">B</span>
-        <div class="brand-text"><strong>BYBORA<span>MARKET DESK</span></strong><small>PRO CHARTING TERMINAL</small></div>
+        <span class="brand-mark">E</span>
+        <div class="brand-text"><strong>EMREBARTIN<span>Piyasa İzleyici</span></strong><small>CANLI PİYASA TERMİNALİ</small></div>
       </div>
       <div class="topbar-center">
         <span class="connection-lamp" id="connectionLamp"></span>
-        <span id="connectionText">VERİ KAYNAĞI BEKLENİYOR</span>
+        <span id="connectionText"></span>
         <span class="topbar-divider"></span>
         <span id="clock">--:--:-- TRT</span>
       </div>
       <div class="topbar-actions">
+        <button class="top-icon star-button favorite-top-icon" id="favoriteButton" title="Favorilere ekle" aria-label="Favorilere ekle">☆</button>
         <button class="top-icon alert-top-icon" id="openPriceAlerts" title="Fiyat alarmları" aria-label="Fiyat alarmları">🔔<span id="alertCount">0</span></button>
         <button class="top-icon" id="openSettings" title="Veri bağlantısı ve ayarlar" aria-label="Ayarlar">⚙</button>
         <button class="top-icon" id="fullscreenButton" title="Grafiği büyüt" aria-label="Grafiği büyüt">⛶</button>
@@ -49,11 +50,6 @@
           <div class="search-results" id="searchResults" hidden></div>
         </div>
 
-        <div class="watchlist-tools">
-          <button id="exportWatchlist" type="button">Dışa aktar</button>
-          <button id="importWatchlist" type="button">İçe aktar</button>
-        </div>
-
         <div class="watch-tabs">
           <button class="watch-tab active" data-watch-filter="all">Tümü</button>
           <button class="watch-tab" data-watch-filter="bist">BIST</button>
@@ -62,9 +58,27 @@
           <button class="watch-tab" data-watch-filter="forex">Forex</button>
           <button class="watch-tab" data-watch-filter="commodity">Emtia</button>
           <button class="watch-tab" data-watch-filter="index">Endeks</button>
+          <button class="watch-tab" data-watch-filter="usa">ABD</button>
+          <button class="watch-tab" data-watch-filter="japan">Japonya</button>
+          <button class="watch-tab" data-watch-filter="germany">Almanya</button>
         </div>
 
         <div class="watchlist" id="watchlist"></div>
+
+        <div class="watchlist-tools">
+          <button id="toggleWatchOrderControls" class="watch-order-toggle" type="button" aria-expanded="false" aria-pressed="false">Taşıma düğmelerini göster</button>
+          <div class="watchlist-backup-buttons">
+            <button id="importWatchlist" type="button">İzleme listesini içe aktar</button>
+            <button id="exportWatchlist" type="button">İzleme listesini dışa aktar</button>
+          </div>
+        </div>
+        <div class="workspace-backup-tools">
+          <span>ÇALIŞMA ALANLARI</span>
+          <div>
+            <button id="importWorkspaces" type="button">İçe aktar</button>
+            <button id="exportWorkspaces" type="button">Dışa aktar</button>
+          </div>
+        </div>
 
         <div class="sidebar-foot">
           <div class="source-health"><span class="health-dot"></span><span>Yerel grafik motoru aktif</span></div>
@@ -83,29 +97,28 @@
               <div class="instrument-title-row">
                 <h1 id="instrumentName">Bitcoin / Tether</h1>
                 <span class="exchange-badge" id="exchangeBadge">BINANCE</span>
-                <button id="favoriteButton" class="star-button" title="Favorilere ekle">☆</button>
+
               </div>
-              <div class="instrument-symbol" id="instrumentSymbol">BTCUSDT · USDT</div>
             </div>
           </div>
           <div class="quote-strip">
             <div class="quote-main"><strong id="lastPrice">—</strong><span id="priceChange" class="quote-change">—</span></div>
+            <div class="quote-high">
+              <span>24S Yüksek <b id="dayHigh">—</b></span>
+            </div>
             <div class="quote-details">
-              <span>24s Yüksek <b id="dayHigh">—</b></span>
-              <span>24s Düşük <b id="dayLow">—</b></span>
-              <span>Hacim <b id="dayVolume">—</b></span>
+              <div class="quote-extremes">
+                <span>24S Düşük <b id="dayLow">—</b></span>
+              </div>
+              <small class="quote-volume">24S Hacim <b id="dayVolume">—</b> <span id="volumeCurrency">USDT</span></small>
             </div>
           </div>
         </section>
-
-        <div class="chart-mode-tabs">
-          <button class="chart-mode-tab active" id="rawChartMode" type="button">Ham Grafik</button>
-          <div class="chart-mode-workspaces" id="workspaceTabs"></div>
-          <button class="chart-mode-create" id="createWorkspaceButton" type="button">Çalışma Alanı Oluştur</button>
-        </div>
         <div id="rawChartView" class="raw-chart-view">
 
         <section class="chart-workspace" id="chartWorkspace">
+          
+
           <div class="chart-toolbar">
             <div class="timeframe-group" id="timeframes">
               <button data-interval="1m">1m</button>
@@ -123,16 +136,19 @@
               <button class="tool-button" id="lineButton" title="Çizgi grafik">⌁</button>
               <span class="tool-separator"></span>
               <button class="tool-button" id="indicatorButton" title="Göstergeler">ƒx</button>
-              <button class="tool-button" id="drawButton" title="Çizim araçları">／</button>
+              <button class="tool-button" id="drawButton" title="Çalışma alanı çizim araçları">／</button>
               <button class="tool-button" id="layoutButton" title="Grafik düzenleri">▦</button>
               <button class="tool-button" id="refreshButton" title="Grafiği yenile">↻</button>
+              <button class="tool-button reset-scale-button" id="resetPriceScaleButton" title="Fiyat ölçeğini varsayılana döndür" aria-label="Fiyat ölçeğini varsayılana döndür">↕</button>
             </div>
           </div>
 
-          <div class="chart-symbol-line">
-            <span id="chartTicker">BTCUSDT</span>
-            <span class="chart-live-status" id="chartLiveStatus"><i></i><span id="chartStatusText">VERİ YÜKLENİYOR</span></span>
-            <span class="chart-source" id="chartSource">Binance public market data</span>
+          <div class="chart-mode-row">
+            <div class="chart-mode-tabs" aria-label="Grafik alanı seçimi">
+              <button class="chart-mode-tab active" id="rawChartMode" type="button">Ham Grafik</button>
+              <button class="chart-mode-create" id="createWorkspaceButton" type="button">Çalışma Alanı Oluştur</button>
+              <div class="chart-mode-workspaces" id="workspaceTabs"></div>
+            </div>
           </div>
 
           <div class="chart-container" id="chartContainer">
@@ -140,8 +156,20 @@
             <div class="market-level-tag" id="marketHighTag" hidden><span>EN YÜKSEK</span><strong id="marketHighValue">—</strong></div>
             <div class="market-level-tag" id="marketAverageTag" hidden><span>ORTALAMA</span><strong id="marketAverageValue">—</strong></div>
             <div class="market-level-tag" id="marketLowTag" hidden><span>TABAN</span><strong id="marketLowValue">—</strong></div>
-            <div class="candle-countdown" id="candleCountdown" title="Seçili zaman dilimindeki mumun kapanmasına kalan süre"><span>MUM KAPANIŞ</span><strong id="candleCountdownValue">--:--:--</strong></div>
-            <div id="chartOverlay" class="chart-overlay">
+            <div class="chart-topline">
+              <div class="chart-symbol-line">
+                <div class="chart-market-identity">
+                  <div class="chart-market-title">
+                    <span class="chart-live-status" id="chartLiveStatus"><i></i><span id="chartStatusText"></span></span>
+                    <i class="chart-symbol-dot" aria-hidden="true"></i>
+                    <span id="chartTicker">BTC/USDT</span>
+                    <span class="chart-source" id="chartSource">Binance</span>
+                  </div>
+                </div>
+              </div>
+              <div class="candle-countdown" id="candleCountdown" title="Seçili zaman dilimindeki mumun kapanmasına kalan süre"><span>MUM KAPANIŞ</span><strong id="candleCountdownValue">--:--:--</strong></div>
+            </div>
+            <div id="chartOverlay" class="chart-overlay" hidden>
               <div class="chart-message">
                 <span class="message-symbol">◈</span>
                 <strong id="chartMessageTitle">Grafik hazırlanıyor</strong>
@@ -163,41 +191,63 @@
         <section class="control-deck">
           <div class="deck-tabs">
             <button class="deck-tab active" data-deck="indicators">Göstergeler</button>
-            <button class="deck-tab" data-deck="drawings">Çizimler</button>
             <button class="deck-tab" data-deck="layouts">Kayıtlı düzenler</button>
             <span class="deck-spacer"></span>
             <span class="save-state" id="saveState"><i></i> Otomatik kayıt açık</span>
           </div>
 
           <div class="deck-panel" id="indicatorDeck">
+            <div class="moving-average-settings">
+              <div class="moving-average-heading">
+                <span>HAREKETLİ ORTALAMALAR</span>
+                <small>4 bağımsız EMA / SMA kanalı</small>
+              </div>
+              <div class="moving-average-grid">
+                <div class="moving-average-slot" data-slot="1">
+                  <label class="moving-average-enable"><input id="maSlot1Enabled" type="checkbox" checked><b>ORTALAMA 1</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot1Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot1Period" type="number" min="2" max="2000" value="20" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="2">
+                  <label class="moving-average-enable"><input id="maSlot2Enabled" type="checkbox" checked><b>ORTALAMA 2</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot2Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot2Period" type="number" min="2" max="2000" value="50" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="3">
+                  <label class="moving-average-enable"><input id="maSlot3Enabled" type="checkbox" checked><b>ORTALAMA 3</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot3Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot3Period" type="number" min="2" max="2000" value="100" inputmode="numeric"></label></div>
+                </div>
+                <div class="moving-average-slot" data-slot="4">
+                  <label class="moving-average-enable"><input id="maSlot4Enabled" type="checkbox" checked><b>ORTALAMA 4</b></label>
+                  <div class="moving-average-fields"><label>Tür<select id="maSlot4Type"><option value="EMA">EMA</option><option value="SMA">SMA</option></select></label><label>Periyot<input id="maSlot4Period" type="number" min="2" max="2000" value="200" inputmode="numeric"></label></div>
+                </div>
+              </div>
+              <button id="applyMaSlots" class="secondary-button moving-average-apply" type="button">UYGULA / KAYDET</button>
+            </div>
             <div class="indicator-catalog">
-              <button class="indicator-chip" data-study="EMA20"><b>EMA</b><span>20</span></button>
-              <button class="indicator-chip" data-study="EMA50"><b>EMA</b><span>50</span></button>
-              <button class="indicator-chip" data-study="SMA200"><b>SMA</b><span>200</span></button>
               <button class="indicator-chip" data-study="BB"><b>BB</b><span>20/2</span></button>
               <button class="indicator-chip" data-study="VWAP"><b>VWAP</b></button>
-              <button class="indicator-chip" data-study="STOCHRSI"><b>STOCH RSI</b><span>125/54/4/324</span></button>
+              <button class="indicator-chip" data-study="STOCHRSI"><b>STOCH RSI</b><span>14/14/3/3</span></button>
               <button class="indicator-chip" data-study="MACD"><b>MACD</b><span>97/74/175</span></button>
               <button class="indicator-chip" data-study="STOCH"><b>STOCH</b></button>
             </div>
-            <div class="macd-parameter-row">
+            <div class="indicator-parameter-grid">
+            <div class="stochrsi-parameter-row macd-parameter-row">
+              <span class="macd-parameter-title">STOCH RSI PARAMETRELERİ</span>
+              <label>RSI Uzunluğu <input id="stochRsiLength" type="number" min="2" max="500" value="14"></label>
+              <label>Stokastik Uzunluk <input id="stochRsiWindow" type="number" min="2" max="500" value="14"></label>
+              <label>K <input id="stochRsiK" type="number" min="1" max="200" value="3"></label>
+              <label>D <input id="stochRsiD" type="number" min="1" max="500" value="3"></label>
+              <button id="applyStochRsiParams" class="secondary-button" type="button">Uygula / Kaydet</button>
+            </div>
+            <div class="macd-parameter-row" id="macdParameterRow">
               <span class="macd-parameter-title">MACD PARAMETRELERİ</span>
               <label>Hızlı <input id="macdFast" type="number" min="1" max="1000" value="97"></label>
               <label>Yavaş <input id="macdSlow" type="number" min="1" max="1000" value="74"></label>
               <label>Sinyal <input id="macdSignal" type="number" min="1" max="1000" value="175"></label>
               <button id="applyMacdParams" class="secondary-button" type="button">Uygula / Kaydet</button>
             </div>
-            <div class="stochrsi-parameter-row macd-parameter-row">
-              <span class="macd-parameter-title">STOCH RSI PARAMETRELERİ</span>
-              <label>RSI Uzunluğu <input id="stochRsiLength" type="number" min="2" max="500" value="125"></label>
-              <label>Stokastik Uzunluk <input id="stochRsiWindow" type="number" min="2" max="500" value="54"></label>
-              <label>K <input id="stochRsiK" type="number" min="1" max="200" value="4"></label>
-              <label>D <input id="stochRsiD" type="number" min="1" max="500" value="324"></label>
-              <button id="applyStochRsiParams" class="secondary-button" type="button">Uygula / Kaydet</button>
             </div>
             <div class="macd-parameter-row overlay-parameter-row">
-              <span class="macd-parameter-title">SMA & BOLLINGER AYARLARI</span>
-              <label>SMA periyodu <input id="smaPeriod" type="number" min="2" max="2000" value="200"></label>
+              <span class="macd-parameter-title">BOLLINGER BANDS AYARLARI</span>
               <label>BB periyodu <input id="bbPeriod" type="number" min="2" max="1000" value="20"></label>
               <label>BB sapma <input id="bbDeviation" type="number" min="0.1" max="10" step="0.1" value="2"></label>
               <button id="applyOverlayParams" class="secondary-button" type="button">Uygula / Kaydet</button>
@@ -232,7 +282,15 @@
           <div class="workspace-panel-heading">
             <div>
               <span class="eyebrow">BAĞIMSIZ GRAFİK MODÜLÜ</span>
-              <h2 id="workspaceTitle">Çalışma Alanım (1)</h2>
+              <div class="workspace-title-edit" id="workspaceTitleEdit">
+                <h2 id="workspaceTitle">Çalışma Alanı (1)</h2>
+                <button id="renameWorkspaceButton" class="workspace-rename-trigger" type="button" title="Çalışma alanının adını değiştir" aria-label="Çalışma alanının adını değiştir">✎</button>
+              </div>
+              <form class="workspace-rename-form" id="workspaceRenameForm" hidden>
+                <input id="workspaceNameInput" type="text" maxlength="36" autocomplete="off" aria-label="Yeni çalışma alanı adı">
+                <button type="submit">Kaydet</button>
+                <button id="cancelWorkspaceRename" type="button" aria-label="Vazgeç">×</button>
+              </form>
               <small id="workspaceChartSource">Seçili sembole özel çalışma alanı</small>
             </div>
             <div class="workspace-panel-actions">
@@ -258,12 +316,6 @@
               <button class="tool-button" data-workspace-chart-type="line" type="button">Çizgi</button>
               <button class="tool-button" id="workspaceRefreshButton" type="button">↻</button>
             </div>
-          </div>
-          <div class="workspace-chart-settings">
-            <label class="workspace-cross-timeframe-setting">
-              <input id="workspaceCrossTimeframeToggle" type="checkbox" checked>
-              <span>Çizimleri tüm zaman dilimlerinde göster</span>
-            </label>
           </div>
           <div class="workspace-symbol-line">
             <strong id="workspaceChartTicker">—</strong>
@@ -324,7 +376,7 @@
           <div><strong>Android bildirimleri</strong><small id="alertPermissionStatus">İzin durumu kontrol ediliyor…</small></div>
           <button class="secondary-button" id="enableAlertNotifications">Bildirimleri aç</button>
         </div>
-        <p class="alert-note">Uygulama açıkken fiyatlar 15 saniyede bir kontrol edilir; her sembol için 3 deneme yapılır. Tetiklenme tarihi ve saati Türkiye saatiyle kaydedilir. Uygulama kapalıyken veya sağlayıcı fiyat verisi vermezken alarm garantisi yoktur.</p>
+        <p class="alert-note">Etkin alarmlar Android arka plan hizmetinde izlenir. Forex ve Binance fiyatları canlı tick akışıyla, diğer piyasa kaynakları yaklaşık 15 saniyelik yedek kontrollerle takip edilir. Alarm tetiklenince sesli ve titreşimli bildirim gönderilir. Bunun için bildirim izni ve açık internet bağlantısı gerekir; arka plan izleme pil tüketir. Telefonun uygulamayı zorla durdurması veya ağ/veri sağlayıcı kesintileri alarmı geciktirebilir.</p>
         <div class="alert-list-heading"><strong>Kurulu alarmlar</strong><span id="alertCountSummary">—</span></div>
         <div class="price-alert-list" id="priceAlertList"></div>
       </section>
@@ -344,6 +396,33 @@
             <small>Yahoo’nun herkese açık grafik uç noktası resmî API değildir; gecikmeli olabilir, zaman zaman sınırlandırılabilir veya değişebilir. İsteğe bağlı istfin anahtarı yedek olarak kullanılabilir.</small>
           </div>
           <span class="provider-state" id="istfinState">AYARLANMADI</span>
+        </div>
+        <div class="provider-card">
+          <div class="provider-icon">FX</div>
+          <div class="provider-copy">
+            <strong>BiQuote · Forex MT5 tick akışı</strong>
+            <span>Forex pariteleri seçildiğinde ana fiyat akışı otomatik açılır. MT5 kaynaklı yeni fiyat tick'i geldiği anda grafiğe işlenir; açık grafikte seçili paritenin son fiyatı ayrıca saniyede bir kontrol edilir.</span>
+            <small>Bu, tek bir aracı kurum MT5 veri kaynağıdır; bankalararası tek bir merkezî fiyat değildir ve broker kotasyonları farklılaşabilir. Saniyelik kontrol aynı fiyatı tekrar göstermez; piyasada yeni tick yoksa fiyatın değişmemesi normaldir.</small>
+          </div>
+          <span class="provider-state" id="biQuoteState">FOREX SEÇİLİNCE BAĞLANIR</span>
+        </div>
+        <div class="provider-card">
+          <div class="provider-icon">US</div>
+          <div class="provider-copy">
+            <strong>Twelve Data · ABD hisseleri ve Forex yedek akışı</strong>
+            <span>API anahtarı ABD hisseleri için kullanılır. BiQuote bağlantısı kurulamazsa Forex paritelerinde mevcut Twelve Data WebSocket yedek olarak devreye girer. Bir bağlantıda en fazla 8 sembol izlenir.</span>
+            <small>Basic/Grow planlarında yalnızca izin verilen deneme sembolleri izlenebilir. Twelve Data Forex akışı BiQuote kadar sık güncellenmeyebilir; yedek bağlantı olarak değerlendirilir.</small>
+          </div>
+          <span class="provider-state" id="twelveDataState">AYARLANMADI</span>
+        </div>
+        <label class="field-label" for="twelveDataApiKey">Twelve Data API anahtarı · isteğe bağlı</label>
+        <div class="secret-input">
+          <input id="twelveDataApiKey" type="password" autocomplete="off" placeholder="Twelve Data API key">
+          <button id="toggleTwelveDataKeyVisibility" type="button" aria-label="Anahtarı göster">◉</button>
+        </div>
+        <div class="settings-actions">
+          <button class="secondary-button" id="clearTwelveDataKey">Anahtarı sil</button>
+          <button class="primary-button" id="saveTwelveDataKey">Anahtarı kaydet ve bağlan</button>
         </div>
         <label class="field-label" for="istfinApiKey">İsteğe bağlı istfin yedek API anahtarı</label>
         <div class="secret-input">
