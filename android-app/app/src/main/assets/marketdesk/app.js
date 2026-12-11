@@ -2243,7 +2243,7 @@
         (activeFilter==="forex"&&item.type==="forex")||
         (activeFilter==="commodity"&&item.type==="commodity")||
         (activeFilter==="index"&&item.type==="index")||
-        (activeFilter==="usa"&&item.marketGroup==="usa")||
+        (activeFilter==="usa"&&(item.marketGroup==="usa"||item.marketGroup==="usa-bonds"))||
         (activeFilter==="japan"&&item.marketGroup==="japan")||
         (activeFilter==="germany"&&item.marketGroup==="germany");
     });
@@ -3149,13 +3149,12 @@
       try{await loadMarketCatalogs();}catch{}
       if(requestId!==searchRequestId)return;
       symbols.filter(s=>symbolMatches(s,q)).slice(0,20).forEach(appendItem);
-      const upper=q.toUpperCase().replace(/\s+/g,""),forexCompact=upper.replace("/","");
+      const upper=q.toUpperCase().replace(/\s+/g,""),forexCompact=upper.replace("/",""),isUsdtPair=/^[A-Z0-9]{2,18}USDT$/.test(upper);
       const currencies=new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","TRY","CNY","CNH","HKD","SGD","SEK","NOK","DKK","PLN","MXN","ZAR","INR","KRW","BRL","RUB","THB"]);
       const isForex=/^[A-Z]{6}$/.test(forexCompact)&&currencies.has(forexCompact.slice(0,3))&&currencies.has(forexCompact.slice(3));
       if(isForex){const item=ensureInstrument("YAHOO:"+forexCompact+"=X");if(item)appendItem(item);}
-      else if(/^[A-Z0-9]{3,8}$/.test(upper)&&!symbols.some(s=>s.id==="BIST:"+upper)){const item=ensureInstrument("BIST:"+upper);if(item)appendItem(item);}
+      else if(!isUsdtPair&&/^[A-Z0-9]{3,8}$/.test(upper)&&!symbols.some(s=>s.ticker.toUpperCase()===upper||String(s.pair||"").toUpperCase()===upper)&&!symbols.some(s=>s.id==="BIST:"+upper)){const item=ensureInstrument("BIST:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(upper)){const item=ensureInstrument("YAHOO:"+upper);if(item)appendItem(item);}
-      const isUsdtPair=/^[A-Z0-9]{2,18}USDT$/.test(upper);
       const exactCryptoMatch=symbols.some(s=>s.type==="crypto"&&(s.ticker.toUpperCase()===upper||String(s.pair||"").toUpperCase()===upper));
       if(isUsdtPair&&!exactCryptoMatch&&Date.now()-marketCatalogLastForcedRefreshAt>45_000){
         marketCatalogLastForcedRefreshAt=Date.now();
