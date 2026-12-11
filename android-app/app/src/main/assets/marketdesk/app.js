@@ -853,9 +853,11 @@
   });
   function chartTimeAsDate(time){
     if(typeof time==="number"&&Number.isFinite(time))return new Date(time*1000);
-    if(typeof time==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(time)){
-      const [year,month,day]=time.split("-").map(Number);
-      return new Date(Date.UTC(year,month-1,day,12));
+    if(typeof time==="string"){
+      const parts=time.split("-").map(Number);
+      if(parts.length===3&&parts.every(Number.isInteger)&&parts[0]>0&&parts[1]>=1&&parts[1]<=12&&parts[2]>=1&&parts[2]<=31){
+        return new Date(Date.UTC(parts[0],parts[1]-1,parts[2],12));
+      }
     }
     if(time&&typeof time==="object"&&Number.isInteger(time.year)&&Number.isInteger(time.month)&&Number.isInteger(time.day)){
       return new Date(Date.UTC(time.year,time.month-1,time.day,12));
@@ -867,8 +869,8 @@
     if(!date||!Number.isFinite(date.getTime()))return "";
     const kinds=window.LightweightCharts?.TickMarkType;
     if(kinds&&tickMarkType===kinds.Year)return chartAxisYearFormatter.format(date);
-    if(kinds&&tickMarkType===kinds.Month)return chartAxisMonthFormatter.format(date).replace(/\\./g,"");
-    if(kinds&&tickMarkType===kinds.DayOfMonth)return chartAxisDateFormatter.format(date).replace(/\\./g,"");
+    if(kinds&&tickMarkType===kinds.Month)return chartAxisMonthFormatter.format(date).replaceAll(".","");
+    if(kinds&&tickMarkType===kinds.DayOfMonth)return chartAxisDateFormatter.format(date).replaceAll(".","");
     return chartAxisHourFormatter.format(date);
   }
   function chartCrosshairTimeFormatter(time){
