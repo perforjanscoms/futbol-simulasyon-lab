@@ -834,7 +834,49 @@
   function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")+" "+(s.twelveDataSymbol||"")).toLocaleLowerCase("tr-TR").includes(q);}
   
 
-    function createChartIfNeeded() {
+    const CHART_DISPLAY_TIME_ZONE = "Europe/Istanbul";
+  const chartAxisHourFormatter = new Intl.DateTimeFormat("tr-TR",{
+    timeZone:CHART_DISPLAY_TIME_ZONE,hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  });
+  const chartAxisDateFormatter = new Intl.DateTimeFormat("tr-TR",{
+    timeZone:CHART_DISPLAY_TIME_ZONE,day:"2-digit",month:"short"
+  });
+  const chartAxisMonthFormatter = new Intl.DateTimeFormat("tr-TR",{
+    timeZone:CHART_DISPLAY_TIME_ZONE,month:"short"
+  });
+  const chartAxisYearFormatter = new Intl.DateTimeFormat("tr-TR",{
+    timeZone:CHART_DISPLAY_TIME_ZONE,year:"numeric"
+  });
+  const chartCrosshairDateFormatter = new Intl.DateTimeFormat("tr-TR",{
+    timeZone:CHART_DISPLAY_TIME_ZONE,day:"2-digit",month:"short",year:"numeric",
+    hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  });
+  function chartTimeAsDate(time){
+    if(typeof time==="number"&&Number.isFinite(time))return new Date(time*1000);
+    if(typeof time==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(time)){
+      const [year,month,day]=time.split("-").map(Number);
+      return new Date(Date.UTC(year,month-1,day,12));
+    }
+    if(time&&typeof time==="object"&&Number.isInteger(time.year)&&Number.isInteger(time.month)&&Number.isInteger(time.day)){
+      return new Date(Date.UTC(time.year,time.month-1,time.day,12));
+    }
+    return null;
+  }
+  function chartTimeAxisTickFormatter(time,tickMarkType){
+    const date=chartTimeAsDate(time);
+    if(!date||!Number.isFinite(date.getTime()))return "";
+    const kinds=window.LightweightCharts?.TickMarkType;
+    if(kinds&&tickMarkType===kinds.Year)return chartAxisYearFormatter.format(date);
+    if(kinds&&tickMarkType===kinds.Month)return chartAxisMonthFormatter.format(date).replace(/\\./g,"");
+    if(kinds&&tickMarkType===kinds.DayOfMonth)return chartAxisDateFormatter.format(date).replace(/\\./g,"");
+    return chartAxisHourFormatter.format(date);
+  }
+  function chartCrosshairTimeFormatter(time){
+    const date=chartTimeAsDate(time);
+    return date&&Number.isFinite(date.getTime())?chartCrosshairDateFormatter.format(date)+" TSİ":"";
+  }
+
+  function createChartIfNeeded() {
     if (chart) return true;
     if (!window.LightweightCharts) return false;
     const L = window.LightweightCharts;
@@ -860,9 +902,10 @@
       rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.02,bottom:.03}},
       timeScale:{
         borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,
-        rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false
+        rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false,
+        tickMarkFormatter:chartTimeAxisTickFormatter
       },
-      localization:{locale:"tr-TR"}
+      localization:{locale:"tr-TR",timeFormatter:chartCrosshairTimeFormatter}
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (!range) return;
@@ -1439,7 +1482,8 @@
         grid:{vertLines:{color:"rgba(132,157,188,.035)"},horzLines:{color:"rgba(132,157,188,.06)"}},
         rightPriceScale:{borderColor:"rgba(145,170,199,.13)",autoScale:true,minimumWidth:compactViewport?48:68,scaleMargins:id==="STOCHRSI"?{top:.23,bottom:.12}:id==="MACD"?{top:.08,bottom:.18}:{top:.08,bottom:.18}},
         timeScale:{visible:false,borderColor:"rgba(145,170,199,.1)",rightOffset:0,barSpacing:7,minBarSpacing:.5,fixLeftEdge:false},
-        crosshair:{mode:L.CrosshairMode.Normal}
+        crosshair:{mode:L.CrosshairMode.Normal},
+        localization:{locale:"tr-TR",timeFormatter:chartCrosshairTimeFormatter}
       });
       lowerCharts.push(c);
       if (id==="STOCHRSI") {
@@ -2500,8 +2544,8 @@
       grid:{vertLines:{color:"rgba(132,157,188,.065)"},horzLines:{color:"rgba(132,157,188,.085)"}},
       crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"},horzLine:{color:"rgba(113,177,221,.38)",width:1,style:L.LineStyle.Dashed,labelBackgroundColor:"#25435f"}},
       rightPriceScale:{borderColor:"rgba(145,170,199,.18)",autoScale:true,minimumWidth:compactViewport?54:66,scaleMargins:{top:.02,bottom:.03}},
-      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false},
-      localization:{locale:"tr-TR"}
+      timeScale:{borderColor:"rgba(145,170,199,.18)",timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:11,minBarSpacing:.5,fixLeftEdge:false,fixRightEdge:false,tickMarkFormatter:chartTimeAxisTickFormatter},
+      localization:{locale:"tr-TR",timeFormatter:chartCrosshairTimeFormatter}
     });
     workspaceChart.timeScale().subscribeVisibleLogicalRangeChange(()=>{refreshWorkspacePriceScale();renderWorkspaceDrawingOverlay();});
     if(overlay){
