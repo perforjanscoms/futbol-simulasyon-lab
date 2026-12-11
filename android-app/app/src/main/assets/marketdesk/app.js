@@ -29,8 +29,8 @@
   const OVERLAY_PARAMS_KEY = "bybora_overlay_params_v1";
   const MA_SLOTS_KEY = "bybora_moving_average_slots_v1";
   const CHART_VIEWPORT_MIGRATION_KEY = "bybora_chart_viewport_2_4_2_v1";
-  const MARKET_CATALOG_KEY = "bybora_market_catalogs_v2";
-  const MARKET_CATALOG_TTL = 12 * 60 * 60 * 1000;
+  const MARKET_CATALOG_KEY = "bybora_market_catalogs_v3";
+  const MARKET_CATALOG_TTL = 30 * 60 * 1000;
   const ALERTS_KEY = "bybora_price_alerts_v1";
   const WATCH_KEY = "bybora_watchlist_v3";
   const WATCH_ORDER_KEY = "bybora_watchlist_order_controls_v1";
@@ -46,6 +46,7 @@
     {id:"BINANCE:XRPUSDT", ticker:"XRPUSDT", name:"XRP / Tether", exchange:"BINANCE", type:"crypto", pair:"XRPUSDT", currency:"USDT", decimals:4},
     {id:"BINANCE:BNBUSDT", ticker:"BNBUSDT", name:"BNB / Tether", exchange:"BINANCE", type:"crypto", pair:"BNBUSDT", currency:"USDT", decimals:2},
     {id:"BINANCE:DOGEUSDT", ticker:"DOGEUSDT", name:"Dogecoin / Tether", exchange:"BINANCE", type:"crypto", pair:"DOGEUSDT", currency:"USDT", decimals:5},
+    {id:"BINANCE:SKLUSDT",ticker:"SKLUSDT",name:"SKALE / Tether",exchange:"BINANCE SPOT",type:"crypto",provider:"binanceSpot",pair:"SKLUSDT",currency:"USDT",decimals:6},
     {id:"GOLD:GRAM_TRY", ticker:"GRAM ALTIN", name:"Gram Altın · PAXG/TRY referansı", exchange:"BINANCE", type:"gold", pair:"PAXGTRY", currency:"TRY", decimals:2},
     {id:"BIST:PETKM", ticker:"PETKM", name:"Petkim Petrokimya Holding", exchange:"BIST", type:"bist", pair:"PETKM", currency:"TRY", decimals:2},
     {id:"BIST:TRALT", ticker:"TRALT", name:"Türk Altın İşletmeleri", exchange:"BIST", type:"bist", pair:"TRALT", currency:"TRY", decimals:2},
@@ -143,7 +144,10 @@
     {id:"YAHOO:DX-Y.NYB",ticker:"DXY",name:"US Dollar Index (DXY)",exchange:"ICE",type:"index",provider:"yahoo",pair:"DX-Y.NYB",currency:"USD",decimals:2,marketGroup:"usa"},
     {id:"YAHOO:^N225",ticker:"NIKKEI",name:"Nikkei 225",exchange:"NIKKEI",type:"index",provider:"yahoo",pair:"^N225",currency:"JPY",decimals:0,marketGroup:"japan"},
     {id:"YAHOO:^TOPX",ticker:"TOPIX",name:"TOPIX",exchange:"TOKYO",type:"index",provider:"yahoo",pair:"^TOPX",currency:"JPY",decimals:2,marketGroup:"japan"},
-    {id:"YAHOO:^GDAXI",ticker:"DAX",name:"DAX 40",exchange:"XETRA",type:"index",provider:"yahoo",pair:"^GDAXI",currency:"EUR",decimals:2,marketGroup:"germany"}
+    {id:"YAHOO:^GDAXI",ticker:"DAX",name:"DAX 40",exchange:"XETRA",type:"index",provider:"yahoo",pair:"^GDAXI",currency:"EUR",decimals:2,marketGroup:"germany"},
+    {id:"YAHOO:^VIX",ticker:"VIX",name:"CBOE Volatilite Endeksi",exchange:"CBOE",type:"index",provider:"yahoo",pair:"^VIX",currency:"USD",decimals:2,marketGroup:"usa"},
+    {id:"YAHOO:^TNX",ticker:"US10",name:"ABD 10 Yıllık Hazine Tahvil Getirisi",exchange:"CBOE",type:"index",provider:"yahoo",pair:"^TNX",currency:"USD",decimals:3,marketGroup:"usa-bonds"},
+    {id:"YAHOO:^FVX",ticker:"US5",name:"ABD 5 Yıllık Hazine Tahvil Getirisi",exchange:"CBOE",type:"index",provider:"yahoo",pair:"^FVX",currency:"USD",decimals:3,marketGroup:"usa-bonds"}
   ];
   symbols.push(...yahooIndexSymbols);
 
@@ -185,6 +189,43 @@
     {id:"YAHOO:IFX.DE",ticker:"IFX",name:"Infineon",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"IFX.DE",currency:"EUR",decimals:2,marketGroup:"germany"},
     {id:"YAHOO:DBK.DE",ticker:"DBK",name:"Deutsche Bank",exchange:"XETRA",type:"stock",provider:"yahoo",pair:"DBK.DE",currency:"EUR",decimals:2,marketGroup:"germany"}
   ];
+  const additionalUsStockSymbols=[
+    ["GOOG","Alphabet Class C","NASDAQ"],
+    ["BRK-B","Berkshire Hathaway B","NYSE"],
+    ["WMT","Walmart","NASDAQ"],
+    ["LLY","Eli Lilly","NYSE"],
+    ["MU","Micron Technology","NASDAQ"],
+    ["V","Visa","NYSE"],
+    ["MA","Mastercard","NYSE"],
+    ["COST","Costco","NASDAQ"],
+    ["HD","Home Depot","NYSE"],
+    ["CRM","Salesforce","NYSE"],
+    ["QCOM","Qualcomm","NASDAQ"],
+    ["TSM","Taiwan Semiconductor ADR","NYSE"],
+    ["ASML","ASML Holding ADR","NASDAQ"],
+    ["AMAT","Applied Materials","NASDAQ"],
+    ["LRCX","Lam Research","NASDAQ"],
+    ["CSCO","Cisco Systems","NASDAQ"],
+    ["BAC","Bank of America","NYSE"],
+    ["GS","Goldman Sachs","NYSE"],
+    ["COIN","Coinbase","NASDAQ"],
+    ["PANW","Palo Alto Networks","NASDAQ"],
+    ["CRWD","CrowdStrike","NASDAQ"],
+    ["NOW","ServiceNow","NYSE"],
+    ["GE","GE Aerospace","NYSE"],
+    ["CAT","Caterpillar","NYSE"],
+    ["ABBV","AbbVie","NYSE"],
+    ["JNJ","Johnson & Johnson","NYSE"],
+    ["UNH","UnitedHealth Group","NYSE"],
+    ["PG","Procter & Gamble","NYSE"],
+    ["CVX","Chevron","NYSE"],
+    ["MCD","McDonald's","NYSE"],
+    ["WFC","Wells Fargo","NYSE"]
+  ].map(([ticker,name,exchange])=>({
+    id:"YAHOO:"+ticker,ticker,name,exchange,type:"stock",provider:"yahoo",
+    pair:ticker,currency:"USD",decimals:2,marketGroup:"usa",twelveDataSymbol:ticker
+  }));
+  globalStockSymbols.push(...additionalUsStockSymbols);
   symbols.push(...globalStockSymbols);
 
   // Expanded starter watchlist for the separate fastdesk2 app installation.
@@ -196,6 +237,7 @@
     "BINANCE:BTCUSDT",
     "BINANCE:ETHUSDT",
     "BINANCE:MITOUSDT",
+    "BINANCE:SKLUSDT",
     "BINANCE-FUTURES:AKEUSDT",
     "GOLD:GRAM_TRY",
     "BIST:PETKM",
@@ -212,6 +254,9 @@
     "YAHOO:^IXIC",
     "YAHOO:^NDX",
     "YAHOO:^GSPC",
+    "YAHOO:^VIX",
+    "YAHOO:^TNX",
+    "YAHOO:^FVX",
     "YAHOO:DX-Y.NYB",
     "YAHOO:^N225",
     "YAHOO:^GDAXI",
@@ -321,7 +366,7 @@
     toast("Dört hareketli ortalama ayarı kaydedildi.");
   }
 
-    let marketCatalogPromise=null,marketCatalogLoaded=false,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null,activeQuoteTimer=null,activeQuoteBusy=false;
+    let marketCatalogPromise=null,marketCatalogLoaded=false,marketCatalogLastLoadedAt=0,marketCatalogLastForcedRefreshAt=0,watchQuoteBusy=false,watchQuoteTimer=null,candleCountdownTimer=null,activeQuoteTimer=null,activeQuoteBusy=false;
   const twelveDataLiveQuotes=new Map();
   const twelveDataBaseQuotes=new Map();
   let twelveDataSocket=null,twelveDataReconnectTimer=null,twelveDataHeartbeatTimer=null;
@@ -704,6 +749,9 @@
       "topix":"YAHOO:^TOPX","dax":"YAHOO:^GDAXI","dax 40":"YAHOO:^GDAXI","^gdaxi":"YAHOO:^GDAXI",
       "sp500":"YAHOO:^GSPC","s&p 500":"YAHOO:^GSPC","s p 500":"YAHOO:^GSPC","^gspc":"YAHOO:^GSPC",
       "dxy":"YAHOO:DX-Y.NYB","dollar index":"YAHOO:DX-Y.NYB","us dollar index":"YAHOO:DX-Y.NYB",
+      "vix":"YAHOO:^VIX","^vix":"YAHOO:^VIX","volatility index":"YAHOO:^VIX","volatilite endeksi":"YAHOO:^VIX",
+      "us10":"YAHOO:^TNX","us10y":"YAHOO:^TNX","10y":"YAHOO:^TNX","10 year":"YAHOO:^TNX","abd 10 yillik":"YAHOO:^TNX",
+      "us5":"YAHOO:^FVX","us5y":"YAHOO:^FVX","5y":"YAHOO:^FVX","5 year":"YAHOO:^FVX","abd 5 yillik":"YAHOO:^FVX",
       "brent":"YAHOO:BZ=F","brent petrol":"YAHOO:BZ=F","uk oil":"YAHOO:BZ=F","ukoil":"YAHOO:BZ=F",
       "wti":"YAHOO:CL=F","crude oil":"YAHOO:CL=F","us oil":"YAHOO:CL=F","usoil":"YAHOO:CL=F",
       "silver":"YAHOO:SI=F","gümüş":"YAHOO:SI=F","gumus":"YAHOO:SI=F","xagusd":"YAHOO:SI=F",
@@ -727,7 +775,7 @@
     }
     if(compact==="AKEUSDT")return "BINANCE-FUTURES:AKEUSDT";
     if(compact==="MITOUSDT")return "BINANCE:MITOUSDT";
-    if(/^[A-Z0-9]{2,18}USDT$/.test(compact))return "BINANCE:"+compact;
+    if(/^[A-Z0-9]{2,18}USDT$/.test(compact)){const known=symbols.find(s=>s.type==="crypto"&&(s.ticker.toUpperCase()===compact||String(s.pair||"").toUpperCase()===compact));return known?.id||null;}
     if(/^[A-Z0-9]{3,8}$/.test(compact))return "BIST:"+compact;
     return null;
   }
@@ -767,16 +815,20 @@
   function cacheCatalogs(items){
     try{localStorage.setItem(MARKET_CATALOG_KEY,JSON.stringify({updatedAt:Date.now(),items:items.map(s=>({id:s.id,ticker:s.ticker,name:s.name,exchange:s.exchange,type:s.type,provider:s.provider,pair:s.pair,currency:s.currency,decimals:s.decimals,baseAsset:s.baseAsset,quoteAsset:s.quoteAsset}))}));}catch{}
   }
-  async function loadMarketCatalogs(){
-    if(marketCatalogLoaded)return;if(marketCatalogPromise)return marketCatalogPromise;
+  async function loadMarketCatalogs(forceRefresh=false){
+    if(marketCatalogPromise)return marketCatalogPromise;
+    if(marketCatalogLoaded&&!forceRefresh&&Date.now()-marketCatalogLastLoadedAt<MARKET_CATALOG_TTL)return;
     marketCatalogPromise=(async()=>{
       let cache=null;try{cache=JSON.parse(localStorage.getItem(MARKET_CATALOG_KEY)||"null");}catch{}
       if(Array.isArray(cache?.items)&&cache.items.length)registerMarketSymbols(cache.items);
-      if(cache?.updatedAt&&Date.now()-cache.updatedAt<MARKET_CATALOG_TTL){marketCatalogLoaded=true;return;}
+      if(!forceRefresh&&cache?.updatedAt&&Date.now()-cache.updatedAt<MARKET_CATALOG_TTL){
+        marketCatalogLoaded=true;marketCatalogLastLoadedAt=cache.updatedAt;return;
+      }
       const results=await Promise.allSettled([fetchBinanceSpotCatalog(),fetchBinanceFuturesCatalog(),fetchOkxCatalog("SPOT"),fetchOkxCatalog("SWAP"),fetchBistCatalog()]);
       const items=[];results.forEach(r=>{if(r.status==="fulfilled")items.push(...r.value);});
       if(items.length){registerMarketSymbols(items);cacheCatalogs(symbols.filter(s=>s.provider||s.type==="bist"));}
-      marketCatalogLoaded=true;
+      marketCatalogLoaded=items.length>0||Array.isArray(cache?.items);
+      marketCatalogLastLoadedAt=Date.now();
     })().finally(()=>{marketCatalogPromise=null;});return marketCatalogPromise;
   }
   function symbolMatches(s,q){return (s.ticker+" "+s.name+" "+s.id+" "+(s.pair||"")+" "+(s.twelveDataSymbol||"")).toLocaleLowerCase("tr-TR").includes(q);}
@@ -2156,7 +2208,7 @@
   }
   function renderInstrumentHeader(item,quote,lastBar) {
     $("instrumentAvatar").textContent=item.ticker.slice(0,2);
-    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="stock"?(item.marketGroup==="japan"?"JAPONYA · HİSSE":item.marketGroup==="germany"?"ALMANYA · HİSSE":"ABD · HİSSE"):item.type==="index"?(item.marketGroup==="japan"?"JAPONYA · ENDEKS":item.marketGroup==="germany"?"ALMANYA · ENDEKS":"ABD · ENDEKS"):"KRİPTO · "+marketProviderLabel(item).toLocaleUpperCase("tr-TR");
+    $("instrumentLabel").textContent=item.type==="bist"?"BORSA İSTANBUL · HİSSE":item.type==="gold"?"ALTIN · HESAPLANAN GRAM/TL REFERANSI":item.type==="forex"?"FOREX · DÖVİZ PARİTESİ":item.type==="commodity"?"EMTİA · VADELİ KONTRAT":item.type==="stock"?(item.marketGroup==="japan"?"JAPONYA · HİSSE":item.marketGroup==="germany"?"ALMANYA · HİSSE":"ABD · HİSSE"):item.type==="index"?(item.marketGroup==="japan"?"JAPONYA · ENDEKS":item.marketGroup==="germany"?"ALMANYA · ENDEKS":item.marketGroup==="usa-bonds"?"ABD · TAHVİL GETİRİSİ":"ABD · ENDEKS"):"KRİPTO · "+marketProviderLabel(item).toLocaleUpperCase("tr-TR");
     $("instrumentName").textContent=item.name;
     $("exchangeBadge").textContent=item.exchange;
     $("chartTicker").textContent=marketDisplayTicker(item);
@@ -3103,7 +3155,14 @@
       if(isForex){const item=ensureInstrument("YAHOO:"+forexCompact+"=X");if(item)appendItem(item);}
       else if(/^[A-Z0-9]{3,8}$/.test(upper)&&!symbols.some(s=>s.id==="BIST:"+upper)){const item=ensureInstrument("BIST:"+upper);if(item)appendItem(item);}
       if(/^[A-Z0-9.^_-]+(=X|=F)$/.test(upper)){const item=ensureInstrument("YAHOO:"+upper);if(item)appendItem(item);}
-      if(/^[A-Z0-9]{2,18}USDT$/.test(upper)&&!symbols.some(s=>s.ticker===upper)){const item=ensureInstrument("BINANCE-FUTURES:"+upper);if(item)appendItem(item);}
+      const isUsdtPair=/^[A-Z0-9]{2,18}USDT$/.test(upper);
+      const exactCryptoMatch=symbols.some(s=>s.type==="crypto"&&(s.ticker.toUpperCase()===upper||String(s.pair||"").toUpperCase()===upper));
+      if(isUsdtPair&&!exactCryptoMatch&&Date.now()-marketCatalogLastForcedRefreshAt>45_000){
+        marketCatalogLastForcedRefreshAt=Date.now();
+        try{await loadMarketCatalogs(true);}catch{}
+        if(requestId!==searchRequestId)return;
+        symbols.filter(s=>symbolMatches(s,q)).slice(0,20).forEach(appendItem);
+      }
     }
     if(!host.querySelector(".search-result")){const hint=document.createElement("div");hint.className="subtle-copy";hint.style.padding="10px";hint.textContent=q.length>=2?"Sembol bulunamadı. Tam kodu veya borsa önekini deneyebilirsin.":"En az 2 karakter yaz.";host.appendChild(hint);}
     host.hidden=false;

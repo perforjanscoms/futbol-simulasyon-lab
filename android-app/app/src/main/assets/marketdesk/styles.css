@@ -1816,3 +1816,14 @@ html,body,.app-shell{background:#05070b!important}
   .quote-high b{font-size:11.5px!important}
   .quote-extremes b{font-size:11px!important}
 }
+
+
+/* PR36: compact split-window layout so Stoch RSI and MACD remain visible together. */
+@media(max-height:850px){
+  .chart-container{
+    height:30vh!important;
+    min-height:180px!important;
+    max-height:230px!important;
+    flex:0 0 auto!important;
+  }
+}
